@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#d8d7d1">
+  <title>iPod — lokal forhåndsvisning</title>
+  <style>
+    :root{color-scheme:light;--ink:#202124;--blue:#2671c9;--paper:#e9e8e2;--muted:#72767d;--line:#d8d9dc}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 15%,#f7f7f4 0,#d9dce0 53%,#c3c8ce 100%);color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:grid;place-items:center;padding:24px}
+    .stage{width:min(100%,920px);display:grid;grid-template-columns:minmax(260px,1fr) 330px;align-items:center;gap:48px}
+    .intro{max-width:450px}.eyebrow{font-size:12px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:#58708d}.intro h1{font-size:clamp(34px,5vw,58px);line-height:1.02;letter-spacing:-.045em;margin:12px 0}.intro p{color:#56606a;font-size:17px;max-width:39ch;margin:0}.hints{margin-top:28px;display:grid;gap:12px;color:#47505a;font-size:14px}.hint{display:flex;gap:11px;align-items:center}.key{min-width:32px;height:28px;padding:0 8px;display:grid;place-items:center;border:1px solid #aab0b8;border-radius:8px;background:#f5f5f2;color:#3e454e;font-weight:600;font-size:12px;box-shadow:0 2px 0 #b1b7bd}
+    .phone{width:330px;height:680px;padding:14px;border-radius:48px;background:linear-gradient(135deg,#f7f8f8,#d5d8da 38%,#f3f4f4 68%,#c5c9cb);box-shadow:0 38px 70px #252b3530,0 8px 18px #252b3528,inset 0 1px 2px #fff;position:relative;border:1px solid #aeb4b8}
+    .phone:before{content:"";position:absolute;left:50%;top:6px;transform:translateX(-50%);height:5px;width:46px;border-radius:9px;background:#92989c;box-shadow:0 1px 1px #fff}
+    .screen{height:100%;border-radius:35px;background:var(--paper);overflow:hidden;display:flex;flex-direction:column;padding:26px 18px 18px;box-shadow:inset 0 0 0 1px #0000000d}
+    .screen-top{height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 11px;background:var(--blue);color:#fff;font-size:13px;font-weight:700;border-radius:7px 7px 0 0}.brand{display:flex;align-items:center;gap:7px}.status{display:flex;gap:7px;align-items:center;font-size:12px}.battery{width:18px;height:9px;border:1px solid #ffffffc9;border-radius:2px;padding:1px;position:relative}.battery:before{content:"";display:block;width:70%;height:100%;background:#fff;border-radius:1px}.battery:after{content:"";position:absolute;right:-3px;top:2px;width:2px;height:3px;background:#fff;border-radius:0 2px 2px 0}
+    .display{height:252px;display:flex;flex-direction:column;background:#fff;border:1px solid #b8bdc1;border-top:0;border-radius:0 0 7px 7px;overflow:hidden;box-shadow:0 8px 18px #242a3210}.bar{height:37px;background:linear-gradient(#3486df,#236abc);color:white;display:flex;align-items:center;gap:8px;padding:0 12px;font-weight:700}.back{border:0;background:transparent;color:white;font:inherit;padding:3px 2px;min-width:20px;cursor:pointer}.bar-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.menu{padding:8px 0;flex:1}.menu-row{height:40px;padding:0 12px;display:flex;justify-content:space-between;align-items:center;border:0;width:100%;background:transparent;text-align:left;color:var(--ink);font:500 16px inherit;cursor:pointer}.menu-row.selected{background:var(--blue);color:white;font-weight:650}.arrow{font-size:20px;line-height:1}.screen-footer{height:29px;display:flex;align-items:center;justify-content:center;gap:6px;color:#7b8085;font-size:11px;border-top:1px solid #e5e6e7}.empty{flex:1;display:grid;place-content:center;text-align:center;padding:18px;gap:6px;color:#6e747a;font-size:12px}.empty strong{font-size:15px;color:#272a2d}.track-list{flex:1;overflow:auto}.track-row{display:flex;align-items:center;gap:9px;padding:9px 12px;border-bottom:1px solid #ececee;cursor:pointer}.track-row.active{background:#e8f1fc}.disc{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#e7effa;color:var(--blue);font-size:13px}.track-copy{min-width:0;flex:1}.track-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;font-weight:600}.track-sub{font-size:10px;color:#737a80}.import-btn{border:0;background:var(--blue);color:white;font:600 13px inherit;padding:10px 12px;cursor:pointer}.player-view{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:14px;gap:10px;text-align:center}.album{width:92px;height:92px;border-radius:10px;background:linear-gradient(145deg,#e9cfb6,#b56c47);display:grid;place-items:center;color:#fff;font-size:34px;box-shadow:0 6px 16px #0002}.song-title{font-size:15px;font-weight:700;max-width:230px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.song-artist{font-size:12px;color:#747a81}.seek{width:100%;accent-color:var(--blue);height:20px}.times{display:flex;justify-content:space-between;width:100%;font:11px ui-monospace,monospace;color:#737a81}.play-controls{display:flex;align-items:center;gap:24px}.play-controls button{border:0;background:transparent;color:#343b42;font-size:20px;cursor:pointer;min-width:32px;min-height:36px}.play-controls .play{width:46px;height:42px;border-radius:22px;background:var(--blue);color:white;font-size:18px}.playlist-row{padding:12px;border-bottom:1px solid #ececee;display:flex;justify-content:space-between;cursor:pointer}.wheel-wrap{flex:1;display:grid;place-items:center;padding:14px 0 0}.wheel{width:264px;height:264px;max-width:100%;border-radius:50%;background:linear-gradient(145deg,#fff 5%,#e6e7e7 44%,#c9ccce 100%);box-shadow:0 13px 24px #242a3222,inset 0 1px 3px #fff,inset 0 -2px 4px #73797b28;position:relative;touch-action:none;user-select:none}.wheel:after{content:"";position:absolute;inset:7px;border-radius:50%;box-shadow:inset 0 1px 2px #fff8,inset 0 -1px 2px #7774;pointer-events:none}.wheel-label{position:absolute;color:#545b61;font-size:12px;font-weight:750;letter-spacing:.02em;z-index:1}.wheel-label.top{top:21px;left:50%;transform:translateX(-50%)}.wheel-label.left{left:18px;top:50%;transform:translateY(-50%);font-size:18px}.wheel-label.right{right:18px;top:50%;transform:translateY(-50%);font-size:18px}.wheel-label.bottom{bottom:20px;left:50%;transform:translateX(-50%);font-size:12px}.center{position:absolute;inset:31%;z-index:2;border:1px solid #bfc3c5;border-radius:50%;background:linear-gradient(145deg,#f4f5f5,#d5d8d9);box-shadow:0 2px 5px #0002,inset 0 1px #fff;display:grid;place-items:center;font-size:12px;font-weight:800;color:#60666b;cursor:pointer}.wheel-hint{text-align:center;color:#85898c;font-size:11px;margin-top:-4px}
+    dialog{border:0;border-radius:18px;padding:20px;width:min(310px,calc(100vw - 40px));box-shadow:0 20px 60px #0004;color:var(--ink)}dialog::backdrop{background:#18202b66}.dialog-title{font-size:17px;font-weight:700;margin-bottom:6px}.dialog-copy{font-size:13px;color:#646b72;margin-bottom:16px}.dialog-actions{display:grid;gap:8px}.dialog-actions button{height:42px;border:0;border-radius:9px;font:600 14px inherit;background:#edf0f2;cursor:pointer}.dialog-actions button:first-child{background:var(--blue);color:#fff}.dialog-actions button:last-child{background:transparent;color:#666}
+    .toast{position:absolute;left:50%;bottom:14px;transform:translate(-50%,16px);opacity:0;background:#20252c;color:#fff;padding:9px 14px;border-radius:18px;font-size:12px;white-space:nowrap;transition:.2s;pointer-events:none}.toast.show{opacity:1;transform:translate(-50%,0)}
+    @media(max-width:700px){body{padding:10px;min-height:100svh}.stage{display:block;width:100%;max-width:390px}.intro{display:none}.phone{margin:0 auto;width:min(100%,330px);height:min(680px,calc(100svh - 20px));min-height:600px;border-radius:42px;padding:12px}.screen{border-radius:31px;padding:25px 16px 15px}.display{height:242px}.wheel{width:min(260px,76vw);height:min(260px,76vw)}}
+    @media(max-height:700px) and (min-width:701px){.phone{height:620px}.display{height:225px}.wheel{width:235px;height:235px}}
+  </style>
+</head>
+<body>
+  <main class="stage" aria-label="iPod-musikkspiller forhåndsvisning">
+    <section class="intro">
+      <div class="eyebrow">iPod · lokal forhåndsvisning</div>
+      <h1>Musikken,<br>tilbake i hjulet.</h1>
+      <p>En første interaktiv skisse av iPhone-spilleren. Bla i menyen, åpne biblioteket og prøv importflyten.</p>
+      <div class="hints" aria-label="Betjening">
+        <div class="hint"><span class="key">↻</span> Dra rundt hjulet for å bla</div>
+        <div class="hint"><span class="key">OK</span> Åpne valgt meny eller spor</div>
+        <div class="hint"><span class="key">MENU</span> Gå ett nivå tilbake</div>
+      </div>
+    </section>
+    <section class="phone" aria-label="iPod-spiller">
+      <div class="screen">
+        <div class="screen-top"><div class="brand"><span aria-hidden="true">♫</span><span>iPod</span></div><div class="status"><span id="clock">09:41</span><span class="battery" aria-label="Batteri 70 prosent"></span></div></div>
+        <div class="display" id="display" aria-live="polite"></div>
+        <div class="wheel-wrap">
+          <div class="wheel" id="wheel" role="group" aria-label="Berøringshjul. Dra rundt for å bla.">
+            <span class="wheel-label top">MENU</span><span class="wheel-label left" aria-hidden="true">⏮</span><span class="wheel-label right" aria-hidden="true">⏭</span><span class="wheel-label bottom" aria-hidden="true">▶︎ ❚❚</span>
+            <button class="center" id="select" type="button" aria-label="Velg">OK</button>
+          </div>
+          <div class="wheel-hint">Dra langs kanten · trykk OK for å velge</div>
+        </div>
+      </div>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </section>
+  </main>
+  <input id="file-input" type="file" accept="audio/*" hidden>
+  <dialog id="import-dialog">
+    <div class="dialog-title">Hvordan vil du lagre musikken?</div>
+    <div class="dialog-copy" id="chosen-file">Velg lagringsmåte for denne filen.</div>
+    <div class="dialog-actions"><button id="copy-file" type="button">Kopier til iPod</button><button id="external-file" type="button">Spill fra valgt plassering</button><button id="cancel-import" type="button">Avbryt</button></div>
+  </dialog>
+  <script>
+    const menu = ["Spilles nå", "Musikk", "Spillelister", "Innstillinger"];
+    const demoTracks = [
+      {title:"Northern Lights", artist:"The Quiet Hours", duration:218, demo:true},
+      {title:"Glasshouse", artist:"Mira Sol", duration:194, demo:true},
+      {title:"Blue Sunday", artist:"Harbor Lines", duration:243, demo:true}
+    ];
+    let tracks = [...demoTracks], playlists = ["Favoritter"], screen = "menu", selected = 1, activeTrack = 0, isPlaying = false, elapsed = 72, fileToImport = null, dragAngle = null;
+    const display = document.getElementById("display"), wheel = document.getElementById("wheel"), dialog = document.getElementById("import-dialog"), fileInput = document.getElementById("file-input");
+    function esc(text){return String(text).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+    function topbar(title, back=true){return `<div class="bar">${back?'<button class="back" type="button" aria-label="Tilbake">‹</button>':''}<span class="bar-title">${esc(title)}</span></div>`;}
+    function render(){
+      if(screen==="menu"){
+        display.innerHTML=topbar("iPod",false)+`<div class="menu">${menu.map((item,i)=>`<button class="menu-row ${i===selected?"selected":""}" data-menu="${i}" type="button"><span>${item}</span>${i===selected?'<span class="arrow">›</span>':''}</button>`).join("")}</div><div class="screen-footer">♫ <span>${tracks.length} sanger i biblioteket</span></div>`;
+      } else if(screen==="music"){
+        display.innerHTML=topbar("Musikk")+(tracks.length?`<div class="track-list">${tracks.map((t,i)=>`<div class="track-row ${i===activeTrack&&isPlaying?"active":""}" data-track="${i}" tabindex="0"><span class="disc">${i===activeTrack&&isPlaying?"♫":"♪"}</span><div class="track-copy"><div class="track-title">${esc(t.title)}</div><div class="track-sub">${esc(t.artist||t.storage||"Lydfil")}</div></div><span class="track-sub">${fmt(t.duration||0)}</span></div>`).join("")}</div>`:`<div class="empty"><strong>Biblioteket er tomt</strong><span>Importer musikk fra Filer for å komme i gang.</span></div>`)+`<button class="import-btn" id="import-button" type="button">＋　Importer fra Filer</button>`;
+      } else if(screen==="now"){
+        const t=tracks[activeTrack];
+        display.innerHTML=topbar("Spilles nå")+(t?`<div class="player-view"><div class="album" aria-hidden="true">♫</div><div class="song-title">${esc(t.title)}</div><div class="song-artist">${esc(t.artist||t.storage||"Lydfil")}</div><input class="seek" id="seek" aria-label="Spilleposisjon" type="range" min="0" max="${t.duration||1}" value="${elapsed}"><div class="times"><span>${fmt(elapsed)}</span><span>${fmt(t.duration||0)}</span></div><div class="play-controls"><button type="button" id="previous" aria-label="Forrige spor">⏮</button><button class="play" type="button" id="toggle-play" aria-label="${isPlaying?"Pause":"Spill av"}">${isPlaying?"Ⅱ":"▶"}</button><button type="button" id="next" aria-label="Neste spor">⏭</button></div></div>`:`<div class="empty"><strong>Ingen låt spilles</strong><span>Velg et spor i biblioteket for å spille musikk.</span></div>`);
+      } else if(screen==="playlists"){
+        display.innerHTML=topbar("Spillelister")+`<div class="track-list">${playlists.map(name=>`<div class="playlist-row"><span>▤　${esc(name)}</span><span>›</span></div>`).join("")}</div><button class="import-btn" id="new-playlist" type="button">＋　Ny spilleliste</button>`;
+      } else {
+        display.innerHTML=topbar("Innstillinger")+`<div class="empty"><strong>Din musikk, din måte.</strong><span>Import og iCloud-synk kommer i neste byggetrinn.</span></div>`;
+      }
+      display.querySelectorAll("[data-menu]").forEach(el=>el.addEventListener("click",()=>{selected=Number(el.dataset.menu);openSelected();}));
+      display.querySelectorAll("[data-track]").forEach(el=>{const play=()=>startTrack(Number(el.dataset.track));el.addEventListener("click",play);el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();play();}});});
+      display.querySelector(".back")?.addEventListener("click",goBack);
+      document.getElementById("import-button")?.addEventListener("click",()=>fileInput.click());
+      document.getElementById("toggle-play")?.addEventListener("click",togglePlay);
+      document.getElementById("previous")?.addEventListener("click",()=>stepTrack(-1));
+      document.getElementById("next")?.addEventListener("click",()=>stepTrack(1));
+      document.getElementById("seek")?.addEventListener("input",e=>{elapsed=Number(e.target.value);display.querySelector(".times span").textContent=fmt(elapsed);});
+      document.getElementById("new-playlist")?.addEventListener("click",createPlaylist);
+    }
+    function fmt(s){s=Math.max(0,Math.floor(s||0));return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;}
+    function openSelected(){screen=["now","music","playlists","settings"][selected];render();}
+    function goBack(){screen="menu";render();}
+    function startTrack(i){activeTrack=(i+tracks.length)%tracks.length;elapsed=0;isPlaying=true;const t=tracks[activeTrack];if(t.url){const audio=document.getElementById("audio");if(audio){audio.pause();audio.remove();}const a=document.createElement("audio");a.id="audio";a.src=t.url;a.addEventListener("timeupdate",()=>{elapsed=a.currentTime;if(screen==="now"){const range=document.getElementById("seek");if(range)range.value=elapsed;const times=display.querySelector(".times span");if(times)times.textContent=fmt(elapsed);}});a.addEventListener("ended",()=>stepTrack(1));document.body.append(a);a.play().catch(()=>toast("Nettleseren blokkerte avspilling"));}render();}
+    function togglePlay(){if(!tracks.length)return;isPlaying=!isPlaying;const a=document.getElementById("audio");if(a){if(isPlaying)a.play().catch(()=>{});else a.pause();}render();}
+    function stepTrack(delta){if(tracks.length)startTrack((activeTrack+delta+tracks.length)%tracks.length);}
+    function move(delta){if(screen==="menu"){selected=(selected+delta+menu.length)%menu.length;render();}else if(screen==="music"&&tracks.length){startTrack((activeTrack+delta+tracks.length)%tracks.length);}}
+    function select(){if(screen==="menu")openSelected();else if(screen==="music"&&tracks.length)startTrack(activeTrack);else if(screen==="now")togglePlay();else if(screen==="playlists")createPlaylist();}
+    function toast(text){const el=document.getElementById("toast");el.textContent=text;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),1900);}
+    function createPlaylist(){const name=prompt("Navn på spillelisten");if(name?.trim()){playlists.push(name.trim());render();toast("Spillelisten ble opprettet");}}
+    document.getElementById("select").addEventListener("click",select);
+    document.querySelector(".wheel-label.top").addEventListener("click",goBack);
+    document.querySelector(".wheel-label.left").addEventListener("click",()=>stepTrack(-1));
+    document.querySelector(".wheel-label.right").addEventListener("click",()=>stepTrack(1));
+    document.querySelector(".wheel-label.bottom").addEventListener("click",togglePlay);
+    wheel.addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;wheel.setPointerCapture(e.pointerId);const r=wheel.getBoundingClientRect();dragAngle=Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2);});
+    wheel.addEventListener("pointermove",e=>{if(dragAngle===null)return;const r=wheel.getBoundingClientRect();const a=Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2);let d=a-dragAngle;if(d>Math.PI)d-=Math.PI*2;if(d< -Math.PI)d+=Math.PI*2;if(Math.abs(d)>.28){move(d>0?1:-1);dragAngle=a;}});
+    wheel.addEventListener("pointerup",()=>dragAngle=null);wheel.addEventListener("pointercancel",()=>dragAngle=null);
+    fileInput.addEventListener("change",()=>{const f=fileInput.files?.[0];if(!f)return;fileToImport=f;document.getElementById("chosen-file").textContent=f.name;dialog.showModal();});
+    function importFile(storage){if(!fileToImport)return;const url=URL.createObjectURL(fileToImport);tracks.push({title:fileToImport.name.replace(/\.[^.]+$/,""),artist:storage,duration:0,url,storage});activeTrack=tracks.length-1;fileToImport=null;fileInput.value="";dialog.close();screen="music";selected=1;render();toast(storage==="Kopiert til iPod"?"Lagt til i biblioteket":"Tilgang til valgt fil er klar");}
+    document.getElementById("copy-file").addEventListener("click",()=>importFile("Kopiert til iPod"));
+    document.getElementById("external-file").addEventListener("click",()=>importFile("Spilles fra valgt plassering"));
+    document.getElementById("cancel-import").addEventListener("click",()=>{dialog.close();fileToImport=null;fileInput.value="";});
+    setInterval(()=>{if(isPlaying&&tracks[activeTrack]?.demo&&screen!=="now")elapsed++;else if(isPlaying&&tracks[activeTrack]?.demo){elapsed++;const range=document.getElementById("seek");if(range&&elapsed<=Number(range.max)){range.value=elapsed;display.querySelector(".times span").textContent=fmt(elapsed);}else stepTrack(1);}},1000);
+    render();
+  </script>
+</body>
+</html>
