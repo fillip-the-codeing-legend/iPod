@@ -65,6 +65,11 @@ final class SpotifyLinkLibrary: ObservableObject {
         try persist()
     }
 
+    func removeAll() {
+        links = []
+        try? persist()
+    }
+
     func updateTitle(for uri: String, title: String) {
         guard let index = links.firstIndex(where: { $0.uri == uri }),
               !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,

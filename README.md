@@ -6,15 +6,17 @@ Se [arbeidsplanen](PLAN.md) for prioriterte leveranser, importfunn og prøveplan
 
 ## Prosjektstatus
 
-SwiftUI-grunnstruktur, berøringshjul, lokal Filer-import, lokal avspilling og Spotify App Remote-integrasjon er opprettet. Spotify-lenker kan lagres i Innstillinger og startes fra iPod-appen. Spotify leverer fortsatt lyden; lenkene lagres ikke som lydfiler. Prosjektet er syntakskontrollert, men er ikke bygget eller prøvd på iOS fordi full Xcode ikke er tilgjengelig i det aktive utviklermiljøet.
+SwiftUI-grunnstruktur, berøringshjul, lokal Filer-import, lokal avspilling og Spotify App Remote-integrasjon er opprettet. En egen Spotify-importerside med PKCE/Web API og spilleliste-/sangvisning er lagt inn på `codex/spotify-importer`. Spotify-klient-ID er fortsatt en plassholder; prosjektet er ikke bygget eller prøvd på iOS fordi full Xcode ikke er tilgjengelig i det aktive utviklermiljøet.
 
-## Spotify-oppsett
+## Spotify-importer
 
-1. Opprett en app i [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) og registrer redirect-adressen `no.ipod.music://spotify-callback`.
-2. Sett appens klient-ID i `SpotifyClientID` i `iPod/Info.plist` i stedet for `SET_SPOTIFY_CLIENT_ID`.
-3. Installer Spotify-appen på iPhone, åpne iPod-appen, lim inn en Spotify-lenke til en sang eller spilleliste under Innstillinger, og trykk på lenken for å starte avspilling.
+Spotify har en egen inngang i iPod-menyen. Brukeren kan logge inn, bla i spillelistene sine, åpne en spilleliste, velge en sang eller lime inn en Spotify-lenke. Importeren henter bare spilleliste- og sanginformasjon fra Web API; Spotify-appen står for all Spotify-lyd. Spotify-lyd lastes ikke ned eller lagres som MP3.
 
-Appen bruker Spotifys iOS-SDK til fjernstyring. Avspilling kan være begrenset av Spotify-kontoen; on-demand avspilling av sanger krever Premium.
+For oppsett opprettes en app i [Spotify Developer Dashboard](https://developer.spotify.com/dashboard). Registrer redirect-adressen `no.ipod.music://spotify-callback`, og sett klient-ID-en i `SpotifyClientID` i `iPod/Info.plist` i stedet for `SET_SPOTIFY_CLIENT_ID`. Appen bruker Authorization Code med PKCE for Web API-innlogging og ber bare om de nødvendige lesetillatelsene `playlist-read-private` og `playlist-read-collaborative`; klienthemmelighet skal ikke legges i appen. Innlogging åpnes i et sikkert autentiseringsvindu og returnerer til iPod. Første avspilling kan åpne Spotify-appen for godkjenning.
+
+Spotify Development Mode krever at eieren av utviklerappen har aktiv Premium, og tillater opptil fem brukere som må legges til i appens tillatelsesliste. On-demand avspilling gjennom App Remote krever Premium. Spotify-appen må være installert på iPhone.
+
+Spotify og lokal musikk er separate kilder i appen. Ved bytte mellom dem stoppes den andre spillerens avspilling. Spotify krever korrekt merking og lenke tilbake til Spotify-innhold. Før distribusjon må Spotify skriftlig avklare om det er tillatt at samme iPod-app har en separat lokal musikkspiller og Spotify App Remote-integrasjon; utviklerpolicyen begrenser integrasjon med andre tjenesters innhold og blanding av lyd. Privat familiebruk opphever ikke vilkårene.
 
 ## Google-innlogging
 
