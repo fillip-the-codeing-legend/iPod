@@ -116,9 +116,9 @@ final class SpotifyPlaybackController: NSObject, ObservableObject {
     func skip(by offset: Int) {
         guard isConnected else { return }
         if offset < 0 {
-            appRemote.playerAPI?.skipToPrevious(nil)
+            appRemote.playerAPI?.skip(toPrevious: nil)
         } else {
-            appRemote.playerAPI?.skipToNext(nil)
+            appRemote.playerAPI?.skip(toNext: nil)
         }
     }
 

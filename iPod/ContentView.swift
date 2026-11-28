@@ -19,7 +19,7 @@ private enum PlayerTheme: String, CaseIterable, Identifiable {
     }
 }
 
-private enum PlayerPalette {
+enum PlayerPalette {
     static var paper = Color(red: 0.91, green: 0.91, blue: 0.87)
     static let ink = Color(red: 0.10, green: 0.11, blue: 0.12)
     static var blue: Color {
