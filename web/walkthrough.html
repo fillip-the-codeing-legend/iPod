@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#e9e8e2">
+<title>iPod — lokal gjennomgang</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 50% 15%,#f7f7f4 0,#d9dce0 53%,#c3c8ce 100%)}body{min-height:100vh;display:grid;place-items:center;padding:16px;box-sizing:border-box}</style>
+</head>
+<body>
+<div id="ipod-walkthrough" aria-label="Interaktiv iPod-gjennomgang">
+  <style>
+    #ipod-walkthrough{--ip-paper:#e9e8e2;--ip-ink:#202124;--ip-blue:#2671c9;--ip-muted:#72767d;--ip-line:#d8d9dc;color:var(--ip-ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:grid;place-items:center;padding:8px}
+    #ipod-walkthrough *{box-sizing:border-box}
+    #ipod-walkthrough .device{width:min(100%,430px);min-height:660px;padding:14px;border-radius:38px;background:linear-gradient(135deg,#f7f8f8,#d5d8da 38%,#f3f4f4 68%,#c5c9cb);border:1px solid #aeb4b8;box-shadow:0 22px 48px #252b3528;display:flex;flex-direction:column}
+    #ipod-walkthrough .screen{flex:1;min-height:0;border-radius:27px;background:var(--ip-paper);overflow:hidden;display:flex;flex-direction:column;padding:16px;gap:12px}
+    #ipod-walkthrough .topbar{height:42px;flex:none;background:var(--ip-blue);color:#fff;border-radius:11px;display:flex;align-items:center;gap:9px;padding:0 12px;font-weight:600}
+    #ipod-walkthrough .topbar button{border:0;background:transparent;color:inherit;font:inherit;padding:5px 2px}
+    #ipod-walkthrough .brand{margin-right:auto}
+    #ipod-walkthrough .display{background:#fff;border:1px solid #c9cdcf;border-radius:13px;overflow:auto;min-height:250px;flex:1;display:flex;flex-direction:column}
+    #ipod-walkthrough .page-title{height:44px;flex:none;display:flex;align-items:center;gap:8px;padding:0 14px;background:color-mix(in srgb,var(--ip-blue) 84%,white);color:#fff;font-weight:600}
+    #ipod-walkthrough button{font:inherit;color:inherit;cursor:pointer}
+    #ipod-walkthrough .welcome{margin:auto;padding:22px;display:grid;gap:14px;text-align:center;width:min(100%,330px)}
+    #ipod-walkthrough .note{font-size:13px;color:var(--ip-muted)}
+    #ipod-walkthrough .primary,#ipod-walkthrough .secondary{border:0;border-radius:10px;min-height:46px;padding:10px 14px;font-weight:600}
+    #ipod-walkthrough .primary{background:var(--ip-blue);color:#fff}
+    #ipod-walkthrough .secondary{background:#f0f1f2;color:var(--ip-ink)}
+    #ipod-walkthrough .rows{padding:8px;display:grid;align-content:start;gap:4px}
+    #ipod-walkthrough .row{width:100%;min-height:48px;border:0;border-radius:9px;background:transparent;text-align:left;padding:8px 12px;display:flex;align-items:center;gap:10px}
+    #ipod-walkthrough .row.selected{background:var(--ip-blue);color:#fff}
+    #ipod-walkthrough .row.selected .sub{color:#eef5ff}
+    #ipod-walkthrough .row .sub{display:block;color:var(--ip-muted);font-size:12px}
+    #ipod-walkthrough .row .end{margin-left:auto}
+    #ipod-walkthrough .empty{margin:auto;text-align:center;padding:24px;display:grid;gap:8px}
+    #ipod-walkthrough .empty strong{font-weight:600}
+    #ipod-walkthrough .empty span{font-size:13px;color:var(--ip-muted)}
+    #ipod-walkthrough .bottom-action{margin-top:auto;border-radius:0;min-height:48px}
+    #ipod-walkthrough .locked .primary{width:100%}
+    #ipod-walkthrough .settings{padding:10px;display:grid;gap:8px}
+    #ipod-walkthrough .setting{min-height:48px;border-bottom:1px solid var(--ip-line);display:flex;align-items:center;gap:10px}
+    #ipod-walkthrough .setting span{margin-right:auto}
+    #ipod-walkthrough .setting button{border:0;border-radius:9px;background:#eef0f2;padding:8px 11px}
+    #ipod-walkthrough .colors{display:flex;gap:8px;padding:8px 0}
+    #ipod-walkthrough .colors button{width:32px;height:32px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #9da3a8}
+    #ipod-walkthrough input[type=text]{min-width:0;flex:1;min-height:42px;border:1px solid var(--ip-line);border-radius:8px;padding:8px 10px;font:inherit}
+    #ipod-walkthrough .wheel-area{display:grid;justify-items:center;gap:8px;padding:2px 0 4px}
+    #ipod-walkthrough .wheel{width:min(270px,76vw);aspect-ratio:1;border-radius:50%;background:linear-gradient(145deg,#fff 5%,#e6e7e7 44%,#c9ccce 100%);box-shadow:0 10px 18px #242a3222,inset 0 1px 3px #fff,inset 0 -2px 4px #73797b28;position:relative;display:grid;place-items:center;touch-action:manipulation}
+    #ipod-walkthrough .wheel:before{content:"";position:absolute;inset:0;border-radius:50%;border:8px solid transparent;border-top-color:var(--ip-blue);opacity:.5;pointer-events:none}
+    #ipod-walkthrough .wheel button{position:absolute;z-index:1;border:0;background:transparent;color:#545b61;min-width:48px;min-height:48px;font-weight:600}
+    #ipod-walkthrough .wheel .menu{top:7px;left:50%;transform:translateX(-50%)}
+    #ipod-walkthrough .wheel .prev{left:6px;top:50%;transform:translateY(-50%);font-size:18px}
+    #ipod-walkthrough .wheel .next{right:6px;top:50%;transform:translateY(-50%);font-size:18px}
+    #ipod-walkthrough .wheel .play{bottom:7px;left:50%;transform:translateX(-50%)}
+    #ipod-walkthrough .wheel .ok{position:static;width:38%;height:38%;min-width:0;min-height:0;border:1px solid #bfc3c5;border-radius:50%;background:linear-gradient(145deg,#f4f5f5,#d5d8d9);box-shadow:0 2px 5px #0002,inset 0 1px #fff;font-size:13px}
+    #ipod-walkthrough .hint{font-size:12px;color:var(--ip-muted);text-align:center}
+    #ipod-walkthrough .tiny{font-size:11px;text-align:center;color:var(--ip-muted)}
+    @media(max-width:420px){#ipod-walkthrough{padding:0}#ipod-walkthrough .device{min-height:620px;border-radius:28px;padding:8px}#ipod-walkthrough .screen{padding:12px;border-radius:22px}#ipod-walkthrough .wheel{width:min(250px,72vw)}}
+  </style>
+  <section class="device">
+    <div class="screen">
+      <header class="topbar"><button id="ip-back" type="button" aria-label="Tilbake" hidden>‹</button><span class="brand">♫ iPod</span><span id="ip-account" aria-live="polite"></span></header>
+      <main class="display" id="ip-display" aria-live="polite"></main>
+      <section class="wheel-area" aria-label="Berøringshjul">
+        <div class="wheel">
+          <button class="menu" id="ip-menu" type="button">MENU</button>
+          <button class="prev" id="ip-prev" type="button" aria-label="Forrige">⏮</button>
+          <button class="next" id="ip-next" type="button" aria-label="Neste">⏭</button>
+          <button class="play" id="ip-play" type="button" aria-label="Spill av eller pause">▶︎ ❚❚</button>
+          <button class="ok" id="ip-ok" type="button">OK</button>
+        </div>
+        <div class="hint" id="ip-hint">Velg gjest eller Google for å starte</div>
+      </section>
+    </div>
+  </section>
+  <script>
+    (()=>{
+      const root=document.getElementById("ipod-walkthrough");
+      const display=root.querySelector("#ip-display"), back=root.querySelector("#ip-back"), hint=root.querySelector("#ip-hint"), accountLabel=root.querySelector("#ip-account");
+      const authEndpoint="/.netlify/functions/google-auth";
+      const menus=["Spilles nå","Musikk","Spillelister","Innstillinger"];
+      const samples=[["Blinding Lights","The Weeknd"],["Shape of You","Ed Sheeran"],["Flowers","Miley Cyrus"],["As It Was","Harry Styles"],["Bad Guy","Billie Eilish"]];
+      let session=null,accountUser=null,page="welcome",selection=1,trackIndex=0,tracks=[],playlists=[],playing=false,theme="#2671c9",googleReady=false,authError="";
+      const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+      function title(text,withBack=true){return `<div class="page-title">${withBack?'<span aria-hidden="true">‹</span>':''}${esc(text)}</div>`;}
+      function menu(){
+        display.innerHTML=title("iPod",false)+`<div class="rows">${menus.map((item,i)=>`<button class="row ${i===selection?"selected":""}" data-menu="${i}" type="button"><span>${esc(item)}</span><span class="end">${i===selection?"›":""}</span></button>`).join("")}</div>`;
+        display.querySelectorAll("[data-menu]").forEach(b=>b.addEventListener("click",()=>{selection=Number(b.dataset.menu);openSelected();}));
+      }
+      function locked(){display.innerHTML=title(menus[selection])+`<div class="empty locked"><strong>Full tilgang krever konto</strong><span>Logg inn med Google for å bruke resten av funksjonene.</span><button class="primary" id="ip-unlock" type="button">Logg inn med Google</button></div>`;display.querySelector("#ip-unlock").onclick=()=>{session=null;page="welcome";render();};}
+      function music(){
+        const list=session==="guest"?samples:tracks.map(t=>[t,"Importert lydfil"]);
+        if(!list.length){display.innerHTML=title("Musikk")+`<div class="empty"><strong>Biblioteket er tomt</strong><span>Importer musikk fra Filer for å komme i gang.</span></div><button class="primary bottom-action" id="ip-import" type="button">＋　Importer fra Filer</button>`;display.querySelector("#ip-import").onclick=importDemo;return;}
+        display.innerHTML=title("Musikk")+`<div class="rows">${list.map((item,i)=>`<button class="row ${i===trackIndex?"selected":""}" data-track="${i}" type="button"><span aria-hidden="true">♫</span><span>${esc(item[0])}<span class="sub">${esc(item[1])}</span></span></button>`).join("")}</div>${session==="guest"?"":'<button class="primary bottom-action" id="ip-import" type="button">＋　Importer fra Filer</button>'}`;
+        display.querySelectorAll("[data-track]").forEach(b=>b.addEventListener("click",()=>{trackIndex=Number(b.dataset.track);if(session==="guest"){hint.textContent="Demolåtene vises som titler og kan ikke spilles av.";music();}else{page="now";playing=true;render();}}));
+        display.querySelector("#ip-import")?.addEventListener("click",importDemo);
+      }
+      function importDemo(){tracks.push("Min importerte sang");trackIndex=tracks.length-1;hint.textContent="Eksempelspor lagt til i forhåndsvisningen.";music();}
+      function now(){
+        const track=session==="guest"?null:tracks[trackIndex];
+        display.innerHTML=title("Spilles nå")+(track?`<div class="empty"><div aria-hidden="true" style="font-size:42px;color:var(--ip-blue)">♫</div><strong>${esc(track)}</strong><span>Importert lydfil</span><input aria-label="Spilleposisjon" type="range" min="0" max="100" value="35"><div><button class="secondary" id="ip-prev-track" type="button">⏮</button>　<button class="primary" id="ip-toggle" type="button">${playing?"Pause":"Spill av"}</button>　<button class="secondary" id="ip-next-track" type="button">⏭</button></div></div>`:`<div class="empty"><strong>Ingen låt spilles</strong><span>Velg et spor i biblioteket for å spille musikk.</span><button class="secondary" id="ip-go-music" type="button">Åpne Musikk</button></div>`);
+        display.querySelector("#ip-toggle")?.addEventListener("click",()=>{playing=!playing;now();});display.querySelector("#ip-prev-track")?.addEventListener("click",()=>moveTrack(-1));display.querySelector("#ip-next-track")?.addEventListener("click",()=>moveTrack(1));display.querySelector("#ip-go-music")?.addEventListener("click",()=>{selection=1;page="music";render();});
+      }
+      function moveTrack(d){if(!tracks.length)return;trackIndex=(trackIndex+d+tracks.length)%tracks.length;page="now";playing=true;render();}
+      function playlist(){
+        if(!playlists.length){display.innerHTML=title("Spillelister")+`<div class="empty"><strong>Ingen spillelister ennå</strong><button class="primary" id="ip-new-list" type="button">＋　Ny spilleliste</button></div>`;display.querySelector("#ip-new-list").onclick=()=>{playlists.push("Favoritter");playlist();};return;}
+        display.innerHTML=title("Spillelister")+`<div class="rows">${playlists.map((p,i)=>`<button class="row" data-list="${i}" type="button">♫　${esc(p)}<span class="end">›</span></button>`).join("")}</div><button class="primary bottom-action" id="ip-new-list" type="button">＋　Ny spilleliste</button>`;
+        display.querySelector("#ip-new-list").onclick=()=>{playlists.push(`Spilleliste ${playlists.length+1}`);playlist();};display.querySelectorAll("[data-list]").forEach(b=>b.onclick=()=>{hint.textContent=`${b.textContent.trim()} er tom i denne forhåndsvisningen.`;});
+      }
+      function settings(){
+        display.innerHTML=title("Innstillinger")+`<div class="settings"><div class="setting"><span>Innlogget med Google</span><strong>${esc(accountUser?.email||"")}</strong></div><div class="setting"><span>Fargetema</span><strong>Velg</strong></div><div class="colors" aria-label="Velg fargetema"><button type="button" data-color="#2671c9" style="background:#2671c9" aria-label="Blå"></button><button type="button" data-color="#7950c4" style="background:#7950c4" aria-label="Lilla"></button><button type="button" data-color="#298558" style="background:#298558" aria-label="Grønn"></button><button type="button" data-color="#d65c20" style="background:#d65c20" aria-label="Oransje"></button></div><div class="setting"><span>Spotify-lenker</span><span>0 lagret</span></div><div class="setting"><input id="ip-link" type="text" placeholder="Lim inn Spotify-lenke" aria-label="Spotify-lenke"><button id="ip-add-link" type="button">＋</button></div><button class="secondary" id="ip-signout" type="button">Logg ut</button></div>`;
+        display.querySelectorAll("[data-color]").forEach(b=>b.onclick=()=>{theme=b.dataset.color;root.style.setProperty("--ip-blue",theme);});display.querySelector("#ip-add-link").onclick=()=>{const v=display.querySelector("#ip-link").value.trim();if(v)hint.textContent="Spotify-lenken er lagt til i denne forhåndsvisningen.";};display.querySelector("#ip-signout").onclick=async()=>{try{await fetch(authEndpoint,{method:"DELETE",credentials:"same-origin"});}catch{}session=null;accountUser=null;page="welcome";render();};
+      }
+      function openSelected(){page=["now","music","playlists","settings"][selection];render();}
+      function render(){
+        accountLabel.textContent=session==="guest"?"Gjest":session==="google"?"Google":"";back.hidden=page==="welcome"||page==="menu";
+        if(page==="welcome"){
+          display.innerHTML=`<div class="welcome"><div aria-hidden="true" style="font-size:42px;color:var(--ip-blue)">♫</div><strong style="font-size:22px">iPod</strong><span class="note">Opprett konto eller logg inn med Google for full tilgang</span><div id="ip-google" aria-label="Google-innlogging"></div><span id="ip-auth-status" class="tiny" role="status" aria-live="polite">${esc(authError||(googleReady?"Bruk Google-kontoen din for å fortsette.":"Klargjør ekte Google-innlogging …"))}</span><button class="secondary" id="ip-guest" type="button">Fortsett som gjest</button></div>`;
+          display.querySelector("#ip-guest").onclick=()=>{session="guest";page="menu";render();};if(googleReady)renderGoogleButton();hint.textContent="Velg gjest eller Google for å starte";
+        }else if(page==="menu")menu();else if(session==="guest"&&page!=="music")locked();else if(page==="music")music();else if(page==="now")now();else if(page==="playlists")playlist();else if(page==="settings")settings();
+      }
+      back.onclick=()=>{page="menu";render();};root.querySelector("#ip-menu").onclick=()=>{page="menu";render();};
+      root.querySelector("#ip-prev").onclick=()=>{if(page==="menu"){selection=(selection+menus.length-1)%menus.length;menu();}else if(page==="music"){trackIndex=Math.max(0,trackIndex-1);music();}else moveTrack(-1);};
+      root.querySelector("#ip-next").onclick=()=>{if(page==="menu"){selection=(selection+1)%menus.length;menu();}else if(page==="music"){trackIndex=Math.min((session==="guest"?samples.length:tracks.length)-1,trackIndex+1);music();}else moveTrack(1);};
+      root.querySelector("#ip-ok").onclick=()=>{if(page==="menu")openSelected();else if(page==="music"&&session==="google"&&tracks.length){page="now";playing=true;render();}else if(page==="welcome"){hint.textContent="Bruk en av knappene på innloggingssiden.";}};
+      root.querySelector("#ip-play").onclick=()=>{if(page==="now"&&session==="google"){playing=!playing;now();}else if(page==="music"&&session==="guest"){hint.textContent="Gjestesporene er bare titler i denne forhåndsvisningen.";}else hint.textContent="Velg et spor i Musikk først.";};
+      render();
+      initializeGoogle();
+      async function handleGoogleCredential(response){
+        authError="";render();hint.textContent="Bekrefter Google-innlogging …";
+        try{const result=await fetch(authEndpoint,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({credential:response.credential})});const data=await result.json();if(!result.ok)throw new Error(data.error||"Google-innloggingen mislyktes.");session="google";accountUser=data.user;page="menu";render();hint.textContent=`Logget inn som ${accountUser.name||accountUser.email}.`;}
+        catch(error){authError=error.message||"Kunne ikke bekrefte Google-kontoen.";page="welcome";render();}
+      }
+      function renderGoogleButton(){const target=display.querySelector("#ip-google");if(!target||!window.google?.accounts?.id)return;target.replaceChildren();window.google.accounts.id.renderButton(target,{type:"standard",theme:"outline",size:"large",text:"continue_with",shape:"rectangular",logo_alignment:"left",locale:"no",width:260});}
+      async function initializeGoogle(){
+        try{
+          const configResponse=await fetch(`${authEndpoint}?config=1`,{credentials:"same-origin"});const config=await configResponse.json();if(!configResponse.ok||!config.clientId)throw new Error("Google-innlogging er ikke konfigurert lokalt.");
+          const sessionResponse=await fetch(authEndpoint,{credentials:"same-origin"});const saved=await sessionResponse.json();if(sessionResponse.ok&&saved.user){session="google";accountUser=saved.user;page="menu";render();}
+          const waitForGoogle=()=>{if(!window.google?.accounts?.id){window.setTimeout(waitForGoogle,100);return;}window.google.accounts.id.initialize({client_id:config.clientId,callback:handleGoogleCredential});googleReady=true;if(page==="welcome"){render();}};waitForGoogle();
+        }catch(error){authError=error.message||"Kunne ikke koble til Google-innloggingen.";if(page==="welcome")render();}
+      }
+    })();
+  </script>
+</div>
+</body>
+</html>
