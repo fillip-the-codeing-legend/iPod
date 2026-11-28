@@ -63,7 +63,7 @@ struct ClickWheel: View {
             Text(title)
                 .font(.system(size: title == "MENU" ? 13 : 15, weight: .bold, design: .rounded))
                 .foregroundStyle(Color.black.opacity(0.68))
-                .frame(minWidth: 42, minHeight: 42)
+                .frame(minWidth: 58, minHeight: 58)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)

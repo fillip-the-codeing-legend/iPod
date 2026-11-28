@@ -6,7 +6,15 @@ Se [arbeidsplanen](PLAN.md) for prioriterte leveranser, importfunn og prøveplan
 
 ## Prosjektstatus
 
-SwiftUI-grunnstruktur, enkel meny, berøringshjul, Filer-import med valg av lagring og enkel avspilling er opprettet. Mappen har ikke `AGENTS.md`. Utviklingsmiljøet har Swift, men ikke full Xcode eller iOS Simulator. Kilde- og prosjektfiler er kontrollert syntaktisk, men appen er ikke bygget eller kjørt på iOS ennå.
+SwiftUI-grunnstruktur, berøringshjul, lokal Filer-import, lokal avspilling og Spotify App Remote-integrasjon er opprettet. Spotify-lenker kan lagres i Innstillinger og startes fra iPod-appen. Spotify leverer fortsatt lyden; lenkene lagres ikke som lydfiler. Prosjektet er syntakskontrollert, men er ikke bygget eller prøvd på iOS fordi full Xcode ikke er tilgjengelig i det aktive utviklermiljøet.
+
+## Spotify-oppsett
+
+1. Opprett en app i [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) og registrer redirect-adressen `no.karlip.ipod://spotify-callback`.
+2. Sett appens klient-ID i `SpotifyClientID` i `iPod/Info.plist` i stedet for `SET_SPOTIFY_CLIENT_ID`.
+3. Installer Spotify-appen på iPhone, åpne iPod-appen, lim inn en Spotify-lenke til en sang eller spilleliste under Innstillinger, og trykk på lenken for å starte avspilling.
+
+Appen bruker Spotifys iOS-SDK til fjernstyring. Avspilling kan være begrenset av Spotify-kontoen; on-demand avspilling av sanger krever Premium.
 
 ## Produktvalg
 
@@ -15,5 +23,5 @@ SwiftUI-grunnstruktur, enkel meny, berøringshjul, Filer-import med valg av lagr
 - Berøringshjulet er hovedbetjeningen.
 - Spillelister kan opprettes i appen og importeres fra andre apper.
 - Spillelister skal synkroniseres med iCloud. Synkronisering av lydfiler er ikke avgjort.
-- Spotify undersøkes separat og er ikke et krav for første versjon.
+- Spotify-lenker støttes via Spotifys iOS App Remote SDK; lyden spilles av gjennom Spotify-appen.
 - Betalingsmodell er ikke avgjort.

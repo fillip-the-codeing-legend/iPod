@@ -1,10 +1,30 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+private enum PlayerTheme: String, CaseIterable, Identifiable {
+    case pink = "Rosa", purple = "Lilla", green = "Grønn", blue = "Blå"
+    case navy = "Marineblå", orange = "Oransje", yellow = "Gul", red = "Rød"
+    var id: String { rawValue }
+    var color: Color {
+        switch self {
+        case .pink: Color(red: 0.82, green: 0.25, blue: 0.48)
+        case .purple: Color(red: 0.48, green: 0.31, blue: 0.76)
+        case .green: Color(red: 0.16, green: 0.52, blue: 0.36)
+        case .blue: Color(red: 0.13, green: 0.39, blue: 0.72)
+        case .navy: Color(red: 0.10, green: 0.20, blue: 0.40)
+        case .orange: Color(red: 0.84, green: 0.36, blue: 0.12)
+        case .yellow: Color(red: 0.76, green: 0.57, blue: 0.05)
+        case .red: Color(red: 0.75, green: 0.18, blue: 0.20)
+        }
+    }
+}
+
 private enum PlayerPalette {
-    static let paper = Color(red: 0.91, green: 0.91, blue: 0.87)
+    static var paper = Color(red: 0.91, green: 0.91, blue: 0.87)
     static let ink = Color(red: 0.10, green: 0.11, blue: 0.12)
-    static let blue = Color(red: 0.13, green: 0.39, blue: 0.72)
+    static var blue: Color {
+        PlayerTheme(rawValue: UserDefaults.standard.string(forKey: "playerTheme") ?? "Blå")?.color ?? PlayerTheme.blue.color
+    }
 }
 
 private enum PlayerMenu: String, CaseIterable, Identifiable {
@@ -17,43 +37,73 @@ private enum PlayerMenu: String, CaseIterable, Identifiable {
 }
 
 struct ContentView: View {
+    @AppStorage("playerTheme") private var playerTheme = ""
     @State private var selection: PlayerMenu = .music
     @State private var openedSection: PlayerMenu?
     @State private var selectedTrackID: UUID?
     @StateObject private var library = MusicLibrary()
     @StateObject private var playback = MusicPlaybackController()
     @StateObject private var playlistLibrary = PlaylistLibrary()
+    @StateObject private var spotifyLinks = SpotifyLinkLibrary()
+    @StateObject private var spotify = SpotifyPlaybackController()
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showingImporter = false
     @State private var showingNewPlaylist = false
     @State private var newPlaylistName = ""
     @State private var pendingImport: URL?
     @State private var importError: String?
+    @State private var spotifyLinkInput = ""
+    @State private var spotifyLinkError: String?
 
     var body: some View {
         ZStack {
             PlayerPalette.paper.ignoresSafeArea()
 
-            VStack(spacing: 22) {
-                screen
-                    .padding(.horizontal, 26)
-                    .padding(.top, 32)
+            GeometryReader { geometry in
+                let wheelSize = min(geometry.size.width * 0.82, geometry.size.height * 0.46)
+                VStack(spacing: geometry.size.height * 0.035) {
+                    screen
+                        .frame(height: geometry.size.height * 0.40)
+                        .padding(.horizontal, geometry.size.width * 0.07)
 
-                ClickWheel(selection: Binding(
+                    ClickWheel(selection: Binding(
                     get: { selection.rawValue },
                     set: { value in selection = PlayerMenu(rawValue: value) ?? .music }
                 ), items: PlayerMenu.allCases.map(\.rawValue),
                     onSelect: selectCurrentItem,
                     onMenu: returnToMenu,
                     onPrevious: { skipTrack(by: -1) },
-                    onPlayPause: playback.togglePlayback,
+                    onPlayPause: {
+                        if spotify.trackTitle != nil { spotify.togglePlayback() }
+                        else { playback.togglePlayback() }
+                    },
                     onNext: { skipTrack(by: 1) },
                     onRotate: rotateWheel)
-                    .frame(width: 290, height: 290)
-                    .padding(.bottom, 18)
+                        .frame(width: wheelSize, height: wheelSize)
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .preferredColorScheme(.light)
         .tint(PlayerPalette.blue)
+        .confirmationDialog("Velg fargetema", isPresented: Binding(get: { playerTheme.isEmpty }, set: { _ in })) {
+            ForEach(PlayerTheme.allCases) { theme in
+                Button(theme.rawValue) { playerTheme = theme.rawValue }
+            }
+        } message: {
+            Text("Velg fargen du vil bruke i iPod-spilleren.")
+        }
+        .onOpenURL { spotify.handleCallback($0) }
+        .onChange(of: scenePhase) { phase in spotify.sceneChanged(phase) }
+        .onChange(of: spotify.trackURI) { uri in
+            guard let uri, let title = spotify.trackTitle else { return }
+            spotifyLinks.updateTitle(for: uri, title: title)
+        }
+        .onChange(of: spotify.contextURI) { uri in
+            guard let uri, let title = spotify.contextTitle else { return }
+            spotifyLinks.updateTitle(for: uri, title: title)
+        }
         .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.audio]) { result in
             switch result {
             case .success(let url): pendingImport = url
@@ -156,7 +206,7 @@ struct ContentView: View {
                             }
                             .foregroundStyle(selection == item ? .white : PlayerPalette.ink)
                             .padding(.horizontal, 12)
-                            .frame(height: 38)
+                            .frame(minHeight: 48)
                             .background(selection == item ? PlayerPalette.blue : .clear)
                             .contentShape(Rectangle())
                         }
@@ -175,7 +225,7 @@ struct ContentView: View {
                 .background(.white.opacity(0.88))
             }
         }
-        .frame(height: 250)
+        .frame(maxWidth: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: 7))
         .overlay {
             RoundedRectangle(cornerRadius: 7)
@@ -199,6 +249,7 @@ struct ContentView: View {
                 } else {
                     List(library.tracks) { track in
                         Button {
+                            spotify.stopPlayback()
                             selectedTrackID = track.id
                             do {
                                 try playback.play(track, from: library, queue: library.tracks)
@@ -216,6 +267,8 @@ struct ContentView: View {
                                 }
                             }
                             .foregroundStyle(selectedTrackID == track.id ? .white : PlayerPalette.ink)
+                                .frame(minHeight: 52, alignment: .leading)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .listRowBackground(selectedTrackID == track.id ? PlayerPalette.blue : Color.white.opacity(0.88))
@@ -229,13 +282,16 @@ struct ContentView: View {
                     Label("Importer fra Filer", systemImage: "plus")
                         .font(.system(size: 13, weight: .semibold))
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
+                        .padding(.vertical, 14)
+                        .frame(minHeight: 48)
                         .background(PlayerPalette.blue)
                         .foregroundStyle(.white)
                 }
                 .buttonStyle(.plain)
             }
             .background(.white.opacity(0.88))
+        } else if section == .nowPlaying, spotify.trackTitle != nil {
+            spotifyNowPlaying
         } else if section == .nowPlaying {
             VStack(spacing: 12) {
                 Spacer()
@@ -265,7 +321,7 @@ struct ContentView: View {
                     } label: {
                         Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
                             .font(.system(size: 18, weight: .bold))
-                            .frame(width: 42, height: 38)
+                            .frame(width: 48, height: 48)
                             .background(PlayerPalette.blue)
                             .foregroundStyle(.white)
                             .clipShape(Capsule())
@@ -316,13 +372,16 @@ struct ContentView: View {
                     Label("Ny spilleliste", systemImage: "plus")
                         .font(.system(size: 13, weight: .semibold))
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
+                        .padding(.vertical, 14)
+                        .frame(minHeight: 48)
                         .background(PlayerPalette.blue)
                         .foregroundStyle(.white)
                 }
                 .buttonStyle(.plain)
             }
             .background(.white.opacity(0.88))
+        } else if section == .settings {
+            spotifySettings
         } else {
             VStack(spacing: 8) {
                 Spacer()
@@ -337,6 +396,182 @@ struct ContentView: View {
             .frame(maxWidth: .infinity)
             .background(.white.opacity(0.88))
         }
+    }
+
+    private var spotifySettings: some View {
+        VStack(spacing: 3) {
+            HStack(spacing: 7) {
+                Text("Fargetema").font(.system(size: 11, weight: .semibold))
+                Spacer(minLength: 2)
+                Picker("Fargetema", selection: $playerTheme) {
+                    ForEach(PlayerTheme.allCases) { theme in
+                        Text(theme.rawValue).tag(theme.rawValue)
+                    }
+                }
+                .labelsHidden()
+                .accessibilityLabel("Fargetema")
+            }
+            .padding(.horizontal, 10)
+            .padding(.top, 5)
+
+            HStack(spacing: 6) {
+                TextField("Lim inn Spotify-lenke", text: $spotifyLinkInput)
+                    .font(.system(size: 12))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.URL)
+                    .submitLabel(.done)
+                    .onSubmit(addSpotifyLink)
+                Button(action: addSpotifyLink) {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.system(size: 21))
+                        .frame(width: 48, height: 48)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Legg til Spotify-lenke")
+            }
+            .padding(.horizontal, 10)
+            .padding(.top, 7)
+
+            Text(spotifyLinkError ?? spotify.statusMessage)
+                .font(.system(size: 9))
+                .foregroundStyle(spotifyLinkError == nil ? Color.secondary : Color.red)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 10)
+
+            if spotifyLinks.links.isEmpty {
+                Spacer(minLength: 4)
+                Image(systemName: "link")
+                    .font(.system(size: 24, weight: .light))
+                    .foregroundStyle(PlayerPalette.blue)
+                Text("Legg til en Spotify-sang eller spilleliste")
+                    .font(.system(size: 11, weight: .medium))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 12)
+                Spacer(minLength: 4)
+            } else {
+                List {
+                    ForEach(spotifyLinks.links) { link in
+                        Button {
+                            playSpotifyLink(link)
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: link.kind == .track ? "music.note" : "music.note.list")
+                                    .foregroundStyle(PlayerPalette.blue)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(link.title)
+                                        .font(.system(size: 12, weight: .medium))
+                                        .lineLimit(1)
+                                    Text(link.kind == .track ? "Spotify-sang" : "Spotify-spilleliste")
+                                        .font(.system(size: 9))
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if spotify.trackURI == link.uri || spotify.contextURI == link.uri {
+                                    Image(systemName: spotify.isPaused ? "pause.fill" : "speaker.wave.2.fill")
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(PlayerPalette.blue)
+                                } else {
+                                    Image(systemName: "play.fill")
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .foregroundStyle(PlayerPalette.ink)
+                        }
+                        .buttonStyle(.plain)
+                        .listRowBackground(Color.white.opacity(0.9))
+                    }
+                    .onDelete(perform: removeSpotifyLinks)
+                }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+            }
+        }
+        .background(.white.opacity(0.88))
+    }
+
+    private var spotifyNowPlaying: some View {
+        VStack(spacing: 4) {
+            Spacer(minLength: 2)
+            if let spotifyURL = spotify.trackURI.flatMap(spotifyWebURL(from:)) {
+                Link(destination: spotifyURL) { spotifyArtwork }
+            } else {
+                spotifyArtwork
+            }
+
+            if let spotifyURL = spotify.trackURI.flatMap(spotifyWebURL(from:)) {
+                Link(destination: spotifyURL) {
+                    VStack(spacing: 1) {
+                        Text(spotify.trackTitle ?? "Spotify")
+                            .font(.system(size: 14, weight: .semibold))
+                            .lineLimit(1)
+                        Text(spotify.artistName ?? spotify.albumName ?? "")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(PlayerPalette.ink)
+                }
+            } else {
+                Text(spotify.trackTitle ?? "Spotify")
+                    .font(.system(size: 14, weight: .semibold))
+                    .lineLimit(1)
+            }
+
+            Slider(value: Binding(
+                get: { spotify.playbackPosition },
+                set: { spotify.seek(to: $0) }
+            ), in: 0...max(spotify.trackDuration, 1))
+            .padding(.horizontal, 16)
+
+            HStack(spacing: 28) {
+                Button { spotify.skip(by: -1) } label: {
+                    Image(systemName: "backward.end.fill")
+                        .frame(width: 48, height: 48)
+                        .contentShape(Rectangle())
+                }
+                Button { spotify.togglePlayback() } label: {
+                    Image(systemName: spotify.isPaused ? "play.fill" : "pause.fill")
+                        .font(.system(size: 15, weight: .bold))
+                        .frame(width: 48, height: 48)
+                        .background(PlayerPalette.blue)
+                        .foregroundStyle(.white)
+                        .clipShape(Capsule())
+                }
+                Button { spotify.skip(by: 1) } label: {
+                    Image(systemName: "forward.end.fill")
+                        .frame(width: 48, height: 48)
+                        .contentShape(Rectangle())
+                }
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(PlayerPalette.blue)
+            Spacer(minLength: 2)
+        }
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity)
+        .background(.white.opacity(0.88))
+    }
+
+    private var spotifyArtwork: some View {
+        Group {
+            if let artwork = spotify.artwork {
+                Image(uiImage: artwork)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Image(systemName: "music.note")
+                    .font(.system(size: 28, weight: .light))
+                    .foregroundStyle(PlayerPalette.blue)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(PlayerPalette.paper)
+            }
+        }
+        .frame(width: 68, height: 68)
+        .clipShape(RoundedRectangle(cornerRadius: 5))
     }
 
     private func activateSelection() {
@@ -354,6 +589,34 @@ struct ContentView: View {
         }
     }
 
+    private func addSpotifyLink() {
+        do {
+            try spotifyLinks.add(spotifyLinkInput)
+            spotifyLinkInput = ""
+            spotifyLinkError = nil
+        } catch {
+            spotifyLinkError = error.localizedDescription
+        }
+    }
+
+    private func removeSpotifyLinks(at offsets: IndexSet) {
+        let linksToRemove = offsets.map { spotifyLinks.links[$0] }
+        for link in linksToRemove {
+            try? spotifyLinks.remove(link)
+        }
+    }
+
+    private func playSpotifyLink(_ link: SpotifyLink) {
+        playback.stop()
+        spotify.play(link)
+    }
+
+    private func spotifyWebURL(from uri: String) -> URL? {
+        let parts = uri.split(separator: ":")
+        guard parts.count == 3, parts[0] == "spotify" else { return nil }
+        return URL(string: "https://open.spotify.com/\(parts[1])/\(parts[2])")
+    }
+
     private func timeLabel(_ time: TimeInterval) -> String {
         guard time.isFinite else { return "0:00" }
         let seconds = max(0, Int(time))
@@ -369,13 +632,15 @@ struct ContentView: View {
         case .music:
             guard let track = library.tracks.first(where: { $0.id == selectedTrackID }) ?? library.tracks.first else { return }
             selectedTrackID = track.id
+            spotify.stopPlayback()
             do {
                 try playback.play(track, from: library, queue: library.tracks)
             } catch {
                 importError = error.localizedDescription
             }
         case .nowPlaying:
-            playback.togglePlayback()
+            if spotify.trackTitle != nil { spotify.togglePlayback() }
+            else { playback.togglePlayback() }
         case .playlists, .settings:
             break
         }
@@ -403,6 +668,10 @@ struct ContentView: View {
     }
 
     private func skipTrack(by offset: Int) {
+        if spotify.trackTitle != nil {
+            spotify.skip(by: offset)
+            return
+        }
         do {
             try playback.skip(by: offset, from: library)
             selectedTrackID = playback.currentTrack?.id

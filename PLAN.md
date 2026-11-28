@@ -17,7 +17,7 @@ Hver leveranse skal være liten nok til å gjennomgås og prøves separat. Oppda
 7. **Lag og importer spillelister** — lokal opprettelse og lagring implementert. Legg til visning/redigering, M3U/M3U8-import og prøv begrensningene ved eksterne filbaner.
 8. **Bakgrunnslyd og låseskjerm** — lydsesjon, bakgrunnsavspilling og Now Playing-/fjernkontroller.
 9. **iCloud-synk for spillelister** — velg CloudKit-oppsett og synkroniser spillelistedata; hold synk av selve lydfilene utenfor til behovet er avklart.
-10. **Undersøk Spotify separat** — sjekk gjeldende offisiell SDK, tilgangsvilkår og hva integrasjon faktisk gir; MVP er ikke avhengig av dette.
+10. **Spotify-lenker og fjernstyring** — implementert som lagrede Spotify-lenker i Innstillinger, Now Playing-visning og kontroller gjennom Spotify App Remote. iOS-prøving og innlegging av klient-ID gjenstår.
 11. **Klargjør distribusjon** — enhetstesting, TestFlight-oppsett og senere App Store-materiell. Betalingsmodell avgjøres før eventuell betalingsimplementering.
 
 ## Funn fra oppgave 1: import og utviklingsmiljø
@@ -40,3 +40,5 @@ Hver leveranse skal være liten nok til å gjennomgås og prøves separat. Oppda
 Første SwiftUI-skjelett finnes i `iPod/` og `iPod.xcodeproj/`. Swift-kildefilene er kontrollert med `swiftc -parse`, og Info.plist/prosjektfilen med `plutil -lint`. Dette verifiserer syntaks og plist-format, ikke at Xcode kan bygge eller starte appen.
 
 Importleveransen legger lydfiler i biblioteket og lagrer valget mellom kopi og ekstern bokmerketilgang. AVAudioPlayer-kontrolleren kan starte, pause, søke og bla mellom spor i bibliotekskøen; hjulet styrer disse handlingene. Lokale spillelister kan opprettes og lagres. Neste steg: legge til spor i spillelister, importere M3U/M3U8, bakgrunnslyd og låseskjermkontroller. Når Xcode er tilgjengelig, bygg og prøv appen i simulator/enhet.
+
+Spotify App Remote er lagt til gjennom Swift Package Manager. Innstillinger godtar Spotify-sang- og spillelistenker, lagrer dem lokalt og starter avspilling i Spotify-appen. Nå-spilles-visningen speiler spor, artist, albumgrafikk, posisjon og pause-/sporbyttekommandoer. Før iOS-prøving må en Spotify-klient-ID legges inn i `iPod/Info.plist`, redirect-adressen registreres i Spotify Developer Dashboard, og appen bygges på en iPhone med Spotify installert.
