@@ -1,0 +1,25 @@
+name: iOS build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Resolve Swift packages
+        run: xcodebuild -resolvePackageDependencies -project iPod.xcodeproj -scheme iPod
+
+      - name: Build for iOS Simulator
+        run: >-
+          xcodebuild -project iPod.xcodeproj -scheme iPod -sdk iphonesimulator
+          -configuration Debug -derivedDataPath "$RUNNER_TEMP/iPodDerivedData"
+          CODE_SIGNING_ALLOWED=NO build
