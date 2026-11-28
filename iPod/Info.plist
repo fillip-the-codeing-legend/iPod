@@ -3,17 +3,22 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key><string>iPod</string>
-	<key>CFBundleIdentifier</key><string>no.karlip.ipod</string>
+	<key>CFBundleIdentifier</key><string>no.ipod.music</string>
 	<key>CFBundleName</key><string>iPod</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>SpotifyClientID</key><string>SET_SPOTIFY_CLIENT_ID</string>
+	<key>GIDClientID</key><string>586239818581-03f3v2k3k7i95gkgrg741tt6sb2qmkoq.apps.googleusercontent.com</string>
 	<key>LSApplicationQueriesSchemes</key>
 	<array><string>spotify</string></array>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
-			<key>CFBundleURLName</key><string>no.karlip.ipod.spotify</string>
-			<key>CFBundleURLSchemes</key><array><string>no.karlip.ipod</string></array>
+			<key>CFBundleURLName</key><string>no.ipod.music.spotify</string>
+			<key>CFBundleURLSchemes</key><array><string>no.ipod.music</string></array>
+		</dict>
+		<dict>
+			<key>CFBundleURLName</key><string>no.ipod.music.google-signin</string>
+			<key>CFBundleURLSchemes</key><array><string>com.googleusercontent.apps.586239818581-03f3v2k3k7i95gkgrg741tt6sb2qmkoq</string></array>
 		</dict>
 	</array>
 	<key>LSRequiresIPhoneOS</key><true/>

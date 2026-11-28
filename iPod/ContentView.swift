@@ -44,6 +44,8 @@ struct ContentView: View {
     @State private var selectedPlaylistID: UUID?
     @State private var selectedSettingIndex = 0
     @State private var showingPlaylistTracks = false
+    @State private var showingAccountDeletionConfirmation = false
+    @StateObject private var accountManager = GoogleAccount()
     @StateObject private var library = MusicLibrary()
     @StateObject private var playback = MusicPlaybackController()
     @StateObject private var playlistLibrary = PlaylistLibrary()
@@ -60,32 +62,42 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            PlayerPalette.paper.ignoresSafeArea()
+            if accountManager.isRestoring {
+                ProgressView("Starter iPod …")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(PlayerPalette.paper.ignoresSafeArea())
+            } else if accountManager.user == nil {
+                GoogleSignInScreen(account: accountManager)
+            } else {
+                ZStack {
+                    PlayerPalette.paper.ignoresSafeArea()
 
-            GeometryReader { geometry in
-                let wheelSize = min(geometry.size.width * 0.82, geometry.size.height * 0.46)
-                VStack(spacing: geometry.size.height * 0.035) {
-                    screen
-                        .frame(height: geometry.size.height * 0.40)
-                        .padding(.horizontal, geometry.size.width * 0.07)
+                    GeometryReader { geometry in
+                        let wheelSize = min(geometry.size.width * 0.82, geometry.size.height * 0.46)
+                        VStack(spacing: geometry.size.height * 0.035) {
+                            screen
+                                .frame(height: geometry.size.height * 0.40)
+                                .padding(.horizontal, geometry.size.width * 0.07)
 
-                    ClickWheel(selection: Binding(
-                    get: { selection.rawValue },
-                    set: { value in selection = PlayerMenu(rawValue: value) ?? .music }
-                ), items: PlayerMenu.allCases.map(\.rawValue),
-                    onSelect: selectCurrentItem,
-                    onMenu: returnToMenu,
-                    onPrevious: { skipTrack(by: -1) },
-                    onPlayPause: {
-                        if spotify.trackTitle != nil { spotify.togglePlayback() }
-                        else { playback.togglePlayback() }
-                    },
-                    onNext: { skipTrack(by: 1) },
-                    onRotate: rotateWheel)
-                        .frame(width: wheelSize, height: wheelSize)
-                    Spacer(minLength: 0)
+                            ClickWheel(selection: Binding(
+                                get: { selection.rawValue },
+                                set: { value in selection = PlayerMenu(rawValue: value) ?? .music }
+                            ), items: PlayerMenu.allCases.map(\.rawValue),
+                                onSelect: selectCurrentItem,
+                                onMenu: returnToMenu,
+                                onPrevious: { skipTrack(by: -1) },
+                                onPlayPause: {
+                                    if spotify.trackTitle != nil { spotify.togglePlayback() }
+                                    else { playback.togglePlayback() }
+                                },
+                                onNext: { skipTrack(by: 1) },
+                                onRotate: rotateWheel)
+                                .frame(width: wheelSize, height: wheelSize)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .preferredColorScheme(.light)
@@ -95,7 +107,10 @@ struct ContentView: View {
                 Button(theme.rawValue) { playerTheme = theme.rawValue }
             }
         }
-        .onOpenURL { spotify.handleCallback($0) }
+        .onOpenURL {
+            accountManager.handle($0)
+            spotify.handleCallback($0)
+        }
         .onChange(of: scenePhase) { phase in spotify.sceneChanged(phase) }
         .onChange(of: spotify.trackURI) { uri in
             guard let uri, let title = spotify.trackTitle else { return }
@@ -126,6 +141,12 @@ struct ContentView: View {
             Button("OK", role: .cancel) { importError = nil }
         } message: {
             Text(importError ?? "Prøv filen på nytt.")
+        }
+        .alert("Slette iPod-kontoen?", isPresented: $showingAccountDeletionConfirmation) {
+            Button("Slett konto", role: .destructive) { accountManager.deleteAccount() }
+            Button("Avbryt", role: .cancel) { }
+        } message: {
+            Text("Dette fjerner iPod-kontoen fra denne appen og kobler fra Google.")
         }
         .sheet(isPresented: $showingNewPlaylist) {
             NavigationStack {
@@ -219,6 +240,23 @@ struct ContentView: View {
                 Text(openedSection?.rawValue ?? "iPod")
                     .font(.system(size: 16, weight: .bold, design: .rounded))
                 Spacer(minLength: 0)
+                if openedSection == .settings {
+                    Menu {
+                        Text(accountManager.displayName)
+                        Button("Logg ut", systemImage: "rectangle.portrait.and.arrow.right") {
+                            accountManager.signOut()
+                        }
+                        Button(role: .destructive) {
+                            showingAccountDeletionConfirmation = true
+                        } label: {
+                            Label("Slett konto", systemImage: "trash")
+                        }
+                    } label: {
+                        Image(systemName: "person.crop.circle")
+                            .font(.system(size: 17, weight: .medium))
+                    }
+                    .accessibilityLabel("Kontovalg")
+                }
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 16)
@@ -280,6 +318,7 @@ struct ContentView: View {
                         .padding(.top, 8)
                     Spacer()
                 } else {
+                    ScrollViewReader { proxy in
                     List(library.tracks) { track in
                         Button {
                             spotify.stopPlayback()
@@ -305,9 +344,17 @@ struct ContentView: View {
                         }
                         .buttonStyle(.plain)
                         .listRowBackground(selectedTrackID == track.id ? PlayerPalette.blue : Color.white.opacity(0.88))
+                        .id(track.id)
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
+                    .onChange(of: selectedTrackID) { id in
+                        guard let id else { return }
+                        withAnimation(.easeInOut(duration: 0.15)) {
+                            proxy.scrollTo(id, anchor: .center)
+                        }
+                    }
+                    }
                 }
                 Button {
                     showingImporter = true
@@ -382,6 +429,7 @@ struct ContentView: View {
                         .padding(.top, 8)
                     Spacer()
                 } else {
+                    ScrollViewReader { proxy in
                     List(playlistLibrary.playlists) { playlist in
                         Button {
                             selectedPlaylistID = playlist.id
@@ -401,9 +449,17 @@ struct ContentView: View {
                         }
                         .buttonStyle(.plain)
                         .listRowBackground(selectedPlaylistID == playlist.id ? PlayerPalette.blue.opacity(0.12) : Color.white.opacity(0.88))
+                        .id(playlist.id)
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
+                    .onChange(of: selectedPlaylistID) { id in
+                        guard let id else { return }
+                        withAnimation(.easeInOut(duration: 0.15)) {
+                            proxy.scrollTo(id, anchor: .center)
+                        }
+                    }
+                    }
                 }
                 Button {
                     showingNewPlaylist = true
@@ -520,6 +576,7 @@ struct ContentView: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
             } else {
+                ScrollViewReader { proxy in
                 List {
                     ForEach(spotifyLinks.links.indices, id: \.self) { index in
                         let link = spotifyLinks.links[index]
@@ -554,11 +611,19 @@ struct ContentView: View {
                         }
                         .buttonStyle(.plain)
                         .listRowBackground(selectedSettingIndex == index + 2 ? PlayerPalette.blue.opacity(0.10) : Color.white.opacity(0.9))
+                        .id(index)
                     }
                     .onDelete(perform: removeSpotifyLinks)
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
+                .onChange(of: selectedSettingIndex) { index in
+                    guard index >= 2, spotifyLinks.links.indices.contains(index - 2) else { return }
+                    withAnimation(.easeInOut(duration: 0.15)) {
+                        proxy.scrollTo(index - 2, anchor: .center)
+                    }
+                }
+                }
             }
         }
         .background(.white.opacity(0.88))

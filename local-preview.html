@@ -36,10 +36,10 @@
     .toast{position:fixed}
     .display{border:1px solid #c9cdcf;border-radius:14px;box-shadow:0 12px 30px #29303812}
     .bar{border-radius:12px 12px 0 0}
-    .menu{padding:10px 8px}
+    .menu{padding:10px 8px;overflow-y:auto}
     .menu-row{height:clamp(48px,6vh,62px);width:100%;padding:0 16px;border-radius:10px;font-weight:550}
     .menu-row.selected{box-shadow:0 3px 9px color-mix(in srgb,var(--accent) 22%,transparent)}
-    .setting-row{padding-left:16px;padding-right:16px}
+    .setting-row{padding-left:16px;padding-right:16px}.setting-row.active{background:var(--accent-soft);color:var(--accent)}
     @media(max-width:700px){.stage{max-width:none}.phone{width:100%;height:100dvh;min-height:0;padding:0;border-radius:0}.screen{border-radius:0;padding:clamp(14px,3vh,28px) 16px}.display{height:35vh;min-height:190px;max-height:320px}.wheel{width:min(37vh,76vw);height:min(37vh,76vw)}}
     @media(max-height:600px){.screen{padding-top:12px;padding-bottom:12px}.display{height:32vh;min-height:145px}.wheel{width:min(36vh,50vw);height:min(36vh,50vw)}}
     button,.track-row,.playlist-row{touch-action:manipulation}
@@ -137,6 +137,7 @@
       document.getElementById("theme-toggle")?.addEventListener("click",chooseTheme);
       document.getElementById("shuffle-toggle")?.addEventListener("click",()=>{shuffle=!shuffle;render();});
       document.getElementById("repeat-toggle")?.addEventListener("click",()=>{repeat=!repeat;render();});
+      requestAnimationFrame(()=>display.querySelector(".active,.selected")?.scrollIntoView({block:"nearest",inline:"nearest"}));
     }
     function fmt(s){s=Math.max(0,Math.floor(s||0));return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;}
     function openSelected(){screen=["now","music","playlists","settings"][selected];render();}
@@ -155,9 +156,9 @@
     document.getElementById("previous-wheel").addEventListener("click",()=>stepTrack(-1));
     document.getElementById("next-wheel").addEventListener("click",()=>stepTrack(1));
     document.getElementById("play-wheel").addEventListener("click",togglePlay);
-    wheel.addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;wheel.setPointerCapture(e.pointerId);const r=wheel.getBoundingClientRect();dragAngle=Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2);document.getElementById("wheel-hint").classList.add("active");});
-    wheel.addEventListener("pointermove",e=>{if(dragAngle===null)return;const r=wheel.getBoundingClientRect();const a=Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2);let d=a-dragAngle;if(d>Math.PI)d-=Math.PI*2;if(d< -Math.PI)d+=Math.PI*2;if(Math.abs(d)>.035){rotation+=d*180/Math.PI;wheel.style.setProperty("--wheel-angle",`${rotation}deg`);wheel.dataset.direction=d>0?"med klokka":"mot klokka";document.getElementById("wheel-hint").textContent=`Vri ${wheel.dataset.direction} · ${screen==="now"?"søk 5 sek":"bla i lista"}`;const steps=Math.trunc(Math.abs(d)/.26);if(steps){for(let i=0;i<Math.min(steps,6);i++)move(d>0?1:-1);dragAngle=a;}}});
-    function stopWheel(){dragAngle=null;document.getElementById("wheel-hint").classList.remove("active");setTimeout(()=>{if(dragAngle===null)document.getElementById("wheel-hint").textContent="";},1200);}wheel.addEventListener("pointerup",stopWheel);wheel.addEventListener("pointercancel",stopWheel);
+    wheel.addEventListener("pointerdown",e=>{if(e.button!==0)return;const r=wheel.getBoundingClientRect();dragAngle=Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2);document.getElementById("wheel-hint").classList.add("active");});
+    document.addEventListener("pointermove",e=>{if(dragAngle===null)return;const r=wheel.getBoundingClientRect();const a=Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2);let d=a-dragAngle;if(d>Math.PI)d-=Math.PI*2;if(d< -Math.PI)d+=Math.PI*2;if(Math.abs(d)>.035){rotation+=d*180/Math.PI;wheel.style.setProperty("--wheel-angle",`${rotation}deg`);wheel.dataset.direction=d>0?"med klokka":"mot klokka";document.getElementById("wheel-hint").textContent=`Vri ${wheel.dataset.direction} · ${screen==="now"?"søk 5 sek":"bla i lista"}`;const steps=Math.trunc(Math.abs(d)/.26);if(steps){for(let i=0;i<Math.min(steps,6);i++)move(d>0?1:-1);dragAngle=a;}}});
+    function stopWheel(){dragAngle=null;document.getElementById("wheel-hint").classList.remove("active");setTimeout(()=>{if(dragAngle===null)document.getElementById("wheel-hint").textContent="";},1200);}document.addEventListener("pointerup",stopWheel);document.addEventListener("pointercancel",stopWheel);
     document.addEventListener("keydown",e=>{if(e.target.matches("input,select,textarea"))return;if(e.key==="ArrowDown"||e.key==="ArrowRight"){e.preventDefault();rotation+=24;wheel.style.setProperty("--wheel-angle",`${rotation}deg`);move(1);}else if(e.key==="ArrowUp"||e.key==="ArrowLeft"){e.preventDefault();rotation-=24;wheel.style.setProperty("--wheel-angle",`${rotation}deg`);move(-1);}else if((e.key==="Enter"||e.key===" ")&&!e.target.matches("button,input")){e.preventDefault();select();}else if(e.key==="Escape"){if(themeDialog.open||dialog.open||document.getElementById("playlist-dialog").open)return;if(screen==="playlists"&&activePlaylist){activePlaylist=null;render();}else goBack();}});
     fileInput.addEventListener("change",()=>{const f=fileInput.files?.[0];if(!f)return;fileToImport=f;document.getElementById("chosen-file").textContent=f.name;dialog.showModal();});
     function importFile(storage){if(!fileToImport)return;const url=URL.createObjectURL(fileToImport);tracks.push({title:fileToImport.name.replace(/\.[^.]+$/,""),artist:storage,duration:0,url,storage});activeTrack=tracks.length-1;fileToImport=null;fileInput.value="";dialog.close();screen="music";selected=1;render();toast(storage==="Kopiert til iPod"?"Lagt til i biblioteket":"Tilgang til valgt fil er klar");}

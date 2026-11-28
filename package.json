@@ -1,0 +1,8 @@
+{
+  "name": "ipod-netlify-google-login",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "google-auth-library": "^11.3.4"
+  }
+}
