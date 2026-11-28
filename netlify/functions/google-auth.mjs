@@ -1,8 +1,12 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { OAuth2Client } from "google-auth-library";
 
 const googleClient = new OAuth2Client();
 const cookieName = "ipod_google_session";
 const allowedOrigin = process.env.APP_ORIGIN || "https://ipoddd.netlify.app";
+const day = 60 * 60 * 24;
+const rememberedSessionAge = 30 * day;
+const browserSessionAge = 12 * 60 * 60;
 
 function response(statusCode, body, headers = {}) {
   return {
@@ -17,7 +21,12 @@ function response(statusCode, body, headers = {}) {
 }
 
 function sessionCookie(token, maxAge) {
-  return `${cookieName}=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+  const persistent = maxAge ? `; Max-Age=${maxAge}` : "";
+  return `${cookieName}=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax${persistent}`;
+}
+
+function clearSessionCookie() {
+  return `${cookieName}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
 }
 
 function readCookie(event, name) {
@@ -25,6 +34,35 @@ function readCookie(event, name) {
   const entry = header.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${name}=`));
   if (!entry) return null;
   try { return decodeURIComponent(entry.slice(name.length + 1)); } catch { return null; }
+}
+
+function signature(payload, secret) {
+  return createHmac("sha256", secret).update(payload).digest("base64url");
+}
+
+function issueSession(user, rememberMe, secret) {
+  const maxAge = rememberMe ? rememberedSessionAge : browserSessionAge;
+  const body = Buffer.from(JSON.stringify({
+    user: { id: user.id, email: user.email, name: user.name, picture: user.picture },
+    exp: Math.floor(Date.now() / 1000) + maxAge,
+  })).toString("base64url");
+  return { token: `${body}.${signature(body, secret)}`, maxAge: rememberMe ? maxAge : null };
+}
+
+function readSession(token, secret) {
+  if (!token || !secret) return null;
+  const [body, suppliedSignature, extra] = token.split(".");
+  if (!body || !suppliedSignature || extra !== undefined) return null;
+  const expected = Buffer.from(signature(body, secret));
+  const actual = Buffer.from(suppliedSignature);
+  if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+    if (!payload.user?.id || !payload.user?.email || !Number.isInteger(payload.exp) || payload.exp <= Math.floor(Date.now() / 1000)) return null;
+    return payload.user;
+  } catch {
+    return null;
+  }
 }
 
 async function verifiedUser(token, clientId) {
@@ -36,44 +74,36 @@ async function verifiedUser(token, clientId) {
     email: payload.email,
     name: payload.name || payload.email,
     picture: payload.picture || null,
-    exp: payload.exp || 0,
   };
 }
 
 export async function handler(event) {
   const clientId = process.env.GOOGLE_CLIENT_ID;
+  const sessionSecret = process.env.SESSION_SECRET;
   const method = event.httpMethod;
 
   if (method === "GET" && event.queryStringParameters?.config === "1") {
-    return response(200, { clientId: clientId || "" });
+    return response(200, { clientId: clientId || "", sessionReady: Boolean(sessionSecret) });
   }
 
   if (method === "GET") {
-    if (!clientId) return response(503, { error: "Google OAuth er ikke konfigurert." });
-    const token = readCookie(event, cookieName);
-    if (!token) return response(200, { user: null });
-    try {
-      const user = await verifiedUser(token, clientId);
-      if (!user || user.exp <= Math.floor(Date.now() / 1000)) {
-        return response(200, { user: null }, { "Set-Cookie": sessionCookie("", 0) });
-      }
-      const { exp, ...publicUser } = user;
-      return response(200, { user: publicUser });
-    } catch {
-      return response(200, { user: null }, { "Set-Cookie": sessionCookie("", 0) });
-    }
+    if (!clientId || !sessionSecret) return response(503, { error: "Google-innloggingen er ikke konfigurert." });
+    const user = readSession(readCookie(event, cookieName), sessionSecret);
+    if (!user) return response(200, { user: null }, { "Set-Cookie": clearSessionCookie() });
+    return response(200, { user });
   }
 
   if (method === "DELETE") {
-    return response(200, { ok: true }, { "Set-Cookie": sessionCookie("", 0) });
+    return response(200, { ok: true }, { "Set-Cookie": clearSessionCookie() });
   }
 
   if (method !== "POST") return response(405, { error: "Metoden støttes ikke." }, { Allow: "GET, POST, DELETE" });
   if (event.headers?.origin !== allowedOrigin) return response(403, { error: "Ugyldig forespørsel." });
-  if (!clientId) return response(503, { error: "Google OAuth er ikke konfigurert i Netlify." });
+  if (!clientId || !sessionSecret) return response(503, { error: "Google-innloggingen er ikke konfigurert i Netlify." });
 
-  let credential;
-  try { credential = JSON.parse(event.body || "{}").credential; } catch { credential = null; }
+  let body;
+  try { body = JSON.parse(event.body || "{}"); } catch { body = {}; }
+  const credential = body.credential;
   if (typeof credential !== "string" || credential.length > 12_000) {
     return response(400, { error: "Google svarte med en ugyldig innlogging." });
   }
@@ -81,9 +111,8 @@ export async function handler(event) {
   try {
     const user = await verifiedUser(credential, clientId);
     if (!user) return response(401, { error: "Google-kontoen kunne ikke bekreftes." });
-    const maxAge = Math.max(1, Math.min(3600, user.exp - Math.floor(Date.now() / 1000)));
-    const { exp, ...publicUser } = user;
-    return response(200, { user: publicUser }, { "Set-Cookie": sessionCookie(credential, maxAge) });
+    const { token, maxAge } = issueSession(user, body.rememberMe === true, sessionSecret);
+    return response(200, { user }, { "Set-Cookie": sessionCookie(token, maxAge) });
   } catch {
     return response(401, { error: "Google-innloggingen er ugyldig eller utløpt." });
   }
