@@ -41,6 +41,9 @@ struct ContentView: View {
     @State private var selection: PlayerMenu = .music
     @State private var openedSection: PlayerMenu?
     @State private var selectedTrackID: UUID?
+    @State private var selectedPlaylistID: UUID?
+    @State private var selectedSettingIndex = 0
+    @State private var showingPlaylistTracks = false
     @StateObject private var library = MusicLibrary()
     @StateObject private var playback = MusicPlaybackController()
     @StateObject private var playlistLibrary = PlaylistLibrary()
@@ -91,8 +94,6 @@ struct ContentView: View {
             ForEach(PlayerTheme.allCases) { theme in
                 Button(theme.rawValue) { playerTheme = theme.rawValue }
             }
-        } message: {
-            Text("Velg fargen du vil bruke i iPod-spilleren.")
         }
         .onOpenURL { spotify.handleCallback($0) }
         .onChange(of: scenePhase) { phase in spotify.sceneChanged(phase) }
@@ -117,8 +118,6 @@ struct ContentView: View {
             Button("Kopier til iPod") { importPending(copyIntoApp: true) }
             Button("Spill fra valgt plassering") { importPending(copyIntoApp: false) }
             Button("Avbryt", role: .cancel) { pendingImport = nil }
-        } message: {
-            Text("Du kan velge lagringsmåte for hver fil.")
         }
         .alert("Kunne ikke importere", isPresented: Binding(
             get: { importError != nil },
@@ -146,13 +145,55 @@ struct ContentView: View {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Opprett") {
                             do {
-                                try playlistLibrary.createPlaylist(named: newPlaylistName)
+                                let playlist = try playlistLibrary.createPlaylist(named: newPlaylistName)
+                                selectedPlaylistID = playlist.id
                                 newPlaylistName = ""
                                 showingNewPlaylist = false
                             } catch {
                                 importError = error.localizedDescription
                             }
                         }
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $showingPlaylistTracks) {
+            NavigationStack {
+                Group {
+                    if let playlist = playlistLibrary.playlists.first(where: { $0.id == selectedPlaylistID }) {
+                        List(library.tracks) { track in
+                            Button {
+                                do {
+                                    if playlist.trackIDs.contains(track.id) {
+                                        try playlistLibrary.removeTrack(id: track.id, from: playlist.id)
+                                    } else {
+                                        try playlistLibrary.add(track, to: playlist.id)
+                                    }
+                                } catch {
+                                    importError = error.localizedDescription
+                                }
+                            } label: {
+                                HStack {
+                                    Text(track.title)
+                                        .lineLimit(1)
+                                    Spacer()
+                                    if playlist.trackIDs.contains(track.id) {
+                                        Image(systemName: "checkmark")
+                                            .foregroundStyle(PlayerPalette.blue)
+                                    }
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    } else {
+                        Text("Ingen spor tilgjengelig").foregroundStyle(.secondary)
+                    }
+                }
+                .navigationTitle(playlistLibrary.playlists.first(where: { $0.id == selectedPlaylistID })?.name ?? "Spilleliste")
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Ferdig") { showingPlaylistTracks = false }
                     }
                 }
             }
@@ -177,14 +218,12 @@ struct ContentView: View {
                 }
                 Text(openedSection?.rawValue ?? "iPod")
                     .font(.system(size: 16, weight: .bold, design: .rounded))
-                Spacer()
-                Image(systemName: "battery.75percent")
-                    .font(.system(size: 15, weight: .medium))
+                Spacer(minLength: 0)
             }
             .foregroundStyle(.white)
-            .padding(.horizontal, 12)
-            .frame(height: 34)
-            .background(PlayerPalette.blue)
+            .padding(.horizontal, 16)
+            .frame(height: 46)
+            .background(PlayerPalette.blue, in: RoundedRectangle(cornerRadius: 13))
 
             if let openedSection {
                 sectionContent(for: openedSection)
@@ -205,33 +244,27 @@ struct ContentView: View {
                                 }
                             }
                             .foregroundStyle(selection == item ? .white : PlayerPalette.ink)
-                            .padding(.horizontal, 12)
-                            .frame(minHeight: 48)
-                            .background(selection == item ? PlayerPalette.blue : .clear)
+                            .padding(.horizontal, 14)
+                            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                            .background(selection == item ? PlayerPalette.blue : .clear, in: RoundedRectangle(cornerRadius: 11))
                             .contentShape(Rectangle())
+                            .padding(.horizontal, 8)
                         }
                         .buttonStyle(.plain)
                     }
                     Spacer(minLength: 0)
-                    HStack(spacing: 6) {
-                        Image(systemName: "music.note")
-                        Text("Biblioteket er klart for musikk")
-                    }
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .padding(.bottom, 12)
                 }
                 .padding(.top, 8)
                 .background(.white.opacity(0.88))
             }
         }
         .frame(maxWidth: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: 7))
+        .clipShape(RoundedRectangle(cornerRadius: 14))
         .overlay {
-            RoundedRectangle(cornerRadius: 7)
-                .stroke(PlayerPalette.ink.opacity(0.18), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(PlayerPalette.ink.opacity(0.12), lineWidth: 1)
         }
-        .shadow(color: .black.opacity(0.18), radius: 12, y: 5)
+        .shadow(color: .black.opacity(0.12), radius: 16, y: 7)
     }
 
     private func sectionContent(for section: PlayerMenu) -> some View {
@@ -329,10 +362,9 @@ struct ContentView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(playback.isPlaying ? "Pause" : "Spill av")
                 } else {
-                    Text("Velg et spor i biblioteket for å spille musikk.")
-                        .font(.system(size: 12))
+                    Text("Ingen låt spilles")
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
                 }
                 Spacer()
             }
@@ -351,17 +383,24 @@ struct ContentView: View {
                     Spacer()
                 } else {
                     List(playlistLibrary.playlists) { playlist in
-                        HStack(spacing: 10) {
-                            Image(systemName: "music.note.list")
-                                .foregroundStyle(PlayerPalette.blue)
-                            Text(playlist.name)
-                                .font(.system(size: 14, weight: .medium))
-                            Spacer()
-                            Text("\(playlist.trackIDs.count)")
-                                .font(.system(size: 12, design: .monospaced))
-                                .foregroundStyle(.secondary)
+                        Button {
+                            selectedPlaylistID = playlist.id
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "music.note.list")
+                                    .foregroundStyle(PlayerPalette.blue)
+                                Text(playlist.name)
+                                    .font(.system(size: 14, weight: .medium))
+                                Spacer()
+                                Text("\(playlist.trackIDs.count)")
+                                    .font(.system(size: 12, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(minHeight: 48)
+                            .contentShape(Rectangle())
                         }
-                        .listRowBackground(Color.white.opacity(0.88))
+                        .buttonStyle(.plain)
+                        .listRowBackground(selectedPlaylistID == playlist.id ? PlayerPalette.blue.opacity(0.12) : Color.white.opacity(0.88))
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
@@ -386,10 +425,10 @@ struct ContentView: View {
             VStack(spacing: 8) {
                 Spacer()
                 Image(systemName: "music.note.list")
-                    .font(.system(size: 30, weight: .light))
+                    .font(.system(size: 26, weight: .light))
                     .foregroundStyle(PlayerPalette.blue)
-                Text("Denne delen bygges i neste steg.")
-                    .font(.system(size: 12))
+                Text("Ingen innhold")
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.secondary)
                 Spacer()
             }
@@ -399,9 +438,11 @@ struct ContentView: View {
     }
 
     private var spotifySettings: some View {
-        VStack(spacing: 3) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 7) {
-                Text("Fargetema").font(.system(size: 11, weight: .semibold))
+                Image(systemName: "paintpalette.fill")
+                    .foregroundStyle(PlayerPalette.blue)
+                Text("Fargetema").font(.system(size: 12, weight: .semibold))
                 Spacer(minLength: 2)
                 Picker("Fargetema", selection: $playerTheme) {
                     ForEach(PlayerTheme.allCases) { theme in
@@ -412,7 +453,22 @@ struct ContentView: View {
                 .accessibilityLabel("Fargetema")
             }
             .padding(.horizontal, 10)
-            .padding(.top, 5)
+            .padding(.vertical, 5)
+            .background(selectedSettingIndex == 0 ? PlayerPalette.blue.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 9))
+
+            Divider().padding(.horizontal, 10)
+
+            HStack(spacing: 6) {
+                Image(systemName: "link")
+                    .foregroundStyle(PlayerPalette.blue)
+                Text("Spotify-lenker")
+                    .font(.system(size: 12, weight: .semibold))
+                Spacer()
+                Text("\(spotifyLinks.links.count) lagret")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 10)
 
             HStack(spacing: 6) {
                 TextField("Lim inn Spotify-lenke", text: $spotifyLinkInput)
@@ -422,38 +478,51 @@ struct ContentView: View {
                     .keyboardType(.URL)
                     .submitLabel(.done)
                     .onSubmit(addSpotifyLink)
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 42)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 9))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 9)
+                            .stroke(PlayerPalette.ink.opacity(0.12), lineWidth: 1)
+                    }
                 Button(action: addSpotifyLink) {
                     Image(systemName: "plus.circle.fill")
-                        .font(.system(size: 21))
-                        .frame(width: 48, height: 48)
+                        .font(.system(size: 22))
+                        .frame(width: 40, height: 42)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Legg til Spotify-lenke")
             }
             .padding(.horizontal, 10)
-            .padding(.top, 7)
+            .padding(.horizontal, 10)
+            .background(selectedSettingIndex == 1 ? PlayerPalette.blue.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 9))
 
-            Text(spotifyLinkError ?? spotify.statusMessage)
-                .font(.system(size: 9))
-                .foregroundStyle(spotifyLinkError == nil ? Color.secondary : Color.red)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 10)
+            if let spotifyLinkError {
+                Text(spotifyLinkError)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.red)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 10)
+            } else if spotify.isConnected {
+                Label("Tilkoblet Spotify", systemImage: "checkmark.circle.fill")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(PlayerPalette.blue)
+                    .padding(.horizontal, 10)
+            }
 
             if spotifyLinks.links.isEmpty {
-                Spacer(minLength: 4)
-                Image(systemName: "link")
-                    .font(.system(size: 24, weight: .light))
-                    .foregroundStyle(PlayerPalette.blue)
-                Text("Legg til en Spotify-sang eller spilleliste")
-                    .font(.system(size: 11, weight: .medium))
-                    .multilineTextAlignment(.center)
+                Text("Ingen lenker lagt til ennå")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 12)
-                Spacer(minLength: 4)
+                    .padding(.vertical, 8)
             } else {
                 List {
-                    ForEach(spotifyLinks.links) { link in
+                    ForEach(spotifyLinks.links.indices, id: \.self) { index in
+                        let link = spotifyLinks.links[index]
                         Button {
                             playSpotifyLink(link)
                         } label: {
@@ -480,9 +549,11 @@ struct ContentView: View {
                                 }
                             }
                             .foregroundStyle(PlayerPalette.ink)
+                            .frame(minHeight: 48)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .listRowBackground(Color.white.opacity(0.9))
+                        .listRowBackground(selectedSettingIndex == index + 2 ? PlayerPalette.blue.opacity(0.10) : Color.white.opacity(0.9))
                     }
                     .onDelete(perform: removeSpotifyLinks)
                 }
@@ -575,6 +646,7 @@ struct ContentView: View {
     }
 
     private func activateSelection() {
+        selectedSettingIndex = 0
         openedSection = selection
     }
 
@@ -630,7 +702,10 @@ struct ContentView: View {
         }
         switch openedSection {
         case .music:
-            guard let track = library.tracks.first(where: { $0.id == selectedTrackID }) ?? library.tracks.first else { return }
+            guard let track = library.tracks.first(where: { $0.id == selectedTrackID }) ?? library.tracks.first else {
+                showingImporter = true
+                return
+            }
             selectedTrackID = track.id
             spotify.stopPlayback()
             do {
@@ -639,10 +714,30 @@ struct ContentView: View {
                 importError = error.localizedDescription
             }
         case .nowPlaying:
-            if spotify.trackTitle != nil { spotify.togglePlayback() }
-            else { playback.togglePlayback() }
-        case .playlists, .settings:
-            break
+            if spotify.trackTitle != nil {
+                spotify.togglePlayback()
+            } else if playback.currentTrack != nil {
+                playback.togglePlayback()
+            } else {
+                openedSection = .music
+            }
+        case .playlists:
+            guard let playlist = playlistLibrary.playlists.first(where: { $0.id == selectedPlaylistID }) ?? playlistLibrary.playlists.first else {
+                showingNewPlaylist = true
+                return
+            }
+            selectedPlaylistID = playlist.id
+            showingPlaylistTracks = true
+        case .settings:
+            if selectedSettingIndex == 0 {
+                let themes = PlayerTheme.allCases
+                let current = themes.firstIndex(of: PlayerTheme(rawValue: playerTheme) ?? .blue) ?? 3
+                playerTheme = themes[(current + 1) % themes.count].rawValue
+            } else if selectedSettingIndex == 1 {
+                addSpotifyLink()
+            } else if spotifyLinks.links.indices.contains(selectedSettingIndex - 2) {
+                playSpotifyLink(spotifyLinks.links[selectedSettingIndex - 2])
+            }
         }
     }
 
@@ -661,10 +756,27 @@ struct ContentView: View {
             selection = items[(current + offset + items.count) % items.count]
             return
         }
-        guard openedSection == .music, !library.tracks.isEmpty else { return }
-        let current = library.tracks.firstIndex(where: { $0.id == selectedTrackID }) ?? 0
-        let next = (current + offset + library.tracks.count) % library.tracks.count
-        selectedTrackID = library.tracks[next].id
+        switch openedSection {
+        case .music:
+            guard !library.tracks.isEmpty else { return }
+            let current = library.tracks.firstIndex(where: { $0.id == selectedTrackID }) ?? 0
+            selectedTrackID = library.tracks[(current + offset + library.tracks.count) % library.tracks.count].id
+        case .nowPlaying:
+            if spotify.trackTitle != nil {
+                spotify.seek(to: spotify.playbackPosition + Double(offset * 5))
+            } else {
+                playback.seek(to: playback.currentTime + Double(offset * 5))
+            }
+        case .playlists:
+            guard !playlistLibrary.playlists.isEmpty else { return }
+            let current = playlistLibrary.playlists.firstIndex(where: { $0.id == selectedPlaylistID }) ?? 0
+            selectedPlaylistID = playlistLibrary.playlists[(current + offset + playlistLibrary.playlists.count) % playlistLibrary.playlists.count].id
+        case .settings:
+            let count = 2 + spotifyLinks.links.count
+            selectedSettingIndex = (selectedSettingIndex + offset + count) % count
+        case nil:
+            break
+        }
     }
 
     private func skipTrack(by offset: Int) {

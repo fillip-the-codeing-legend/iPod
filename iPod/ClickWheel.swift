@@ -40,7 +40,7 @@ struct ClickWheel: View {
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
             .contentShape(Circle())
-            .gesture(DragGesture(minimumDistance: 0)
+            .simultaneousGesture(DragGesture(minimumDistance: 12)
                 .onChanged { value in
                     let angle = atan2(value.location.y - center.y, value.location.x - center.x) * 180 / .pi
                     if let previousAngle {
