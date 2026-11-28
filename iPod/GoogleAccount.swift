@@ -8,14 +8,11 @@ import UIKit
 @MainActor
 final class GoogleAccount: ObservableObject {
     @Published private(set) var user: GIDGoogleUser?
-    @Published private(set) var pendingRegistration: GIDGoogleUser?
+    @Published private(set) var isGuestSession = false
     @Published private(set) var isRestoring = true
     @Published private(set) var isSigningIn = false
-    @Published var invitationCode = ""
     @Published var errorMessage: String?
 
-    private let registeredUserKey = "ipod.registeredGoogleUserID.v1"
-    private let invitationCodeValue = "9187"
 
     private var clientID: String {
         Bundle.main.object(forInfoDictionaryKey: "GIDClientID") as? String ?? ""
@@ -75,42 +72,22 @@ final class GoogleAccount: ObservableObject {
         }
     }
 
-    func completeRegistration() {
-        guard invitationCode == invitationCodeValue else {
-            errorMessage = "Invitasjonskoden stemmer ikke."
-            return
-        }
-        guard let pendingRegistration, let userID = pendingRegistration.userID else {
-            errorMessage = "Logg inn med Google først."
-            return
-        }
-
-        UserDefaults.standard.set(userID, forKey: registeredUserKey)
-        user = pendingRegistration
-        self.pendingRegistration = nil
-        invitationCode = ""
+    func continueAsGuest() {
+        user = nil
+        isGuestSession = true
         errorMessage = nil
-    }
-
-    func cancelRegistration() {
-        pendingRegistration = nil
-        invitationCode = ""
-        errorMessage = nil
-        GIDSignIn.sharedInstance.signOut()
     }
 
     func signOut() {
         user = nil
-        pendingRegistration = nil
+        isGuestSession = false
         errorMessage = nil
         GIDSignIn.sharedInstance.signOut()
     }
 
     func deleteAccount() {
-        UserDefaults.standard.removeObject(forKey: registeredUserKey)
         user = nil
-        pendingRegistration = nil
-        invitationCode = ""
+        isGuestSession = false
         errorMessage = nil
         GIDSignIn.sharedInstance.disconnect { _ in }
     }
@@ -126,18 +103,13 @@ final class GoogleAccount: ObservableObject {
     }
 
     private func accept(_ googleUser: GIDGoogleUser) {
-        guard let userID = googleUser.userID else {
+        guard googleUser.userID != nil else {
             errorMessage = "Google-kontoen mangler en bruker-ID."
             return
         }
-        if UserDefaults.standard.string(forKey: registeredUserKey) == userID {
-            user = googleUser
-            pendingRegistration = nil
-            errorMessage = nil
-        } else {
-            pendingRegistration = googleUser
-            errorMessage = nil
-        }
+        user = googleUser
+        isGuestSession = false
+        errorMessage = nil
     }
 }
 
@@ -156,10 +128,8 @@ struct GoogleSignInScreen: View {
             if account.isRestoring {
                 ProgressView("Sjekker innlogging …")
                     .tint(PlayerPalette.blue)
-            } else if account.pendingRegistration != nil {
-                registrationForm
             } else {
-                Text("Logg inn eller opprett konto med Google")
+                Text("Opprett konto eller logg inn med Google for full tilgang")
                     .font(.system(size: 14))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -169,6 +139,12 @@ struct GoogleSignInScreen: View {
                 }
                 .frame(width: 250, height: 48)
                 .disabled(account.isSigningIn)
+
+                Button("Fortsett som gjest") { account.continueAsGuest() }
+                    .font(.system(size: 14, weight: .semibold))
+                    .frame(width: 250, minHeight: 44)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 10))
+                    .foregroundStyle(PlayerPalette.ink)
 
                 if account.isSigningIn {
                     ProgressView().tint(PlayerPalette.blue)
@@ -188,31 +164,6 @@ struct GoogleSignInScreen: View {
         .background(PlayerPalette.paper.ignoresSafeArea())
     }
 
-    private var registrationForm: some View {
-        VStack(spacing: 12) {
-            Text("Opprett iPod-konto")
-                .font(.system(size: 16, weight: .semibold))
-            Text("Skriv invitasjonskoden for å fullføre.")
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-            TextField("Invitasjonskode", text: $account.invitationCode)
-                .keyboardType(.numberPad)
-                .textContentType(.oneTimeCode)
-                .multilineTextAlignment(.center)
-                .font(.system(size: 18, weight: .semibold, design: .rounded))
-                .padding(12)
-                .background(.white, in: RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(PlayerPalette.ink.opacity(0.12)))
-            Button("Opprett konto") { account.completeRegistration() }
-                .font(.system(size: 14, weight: .semibold))
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(PlayerPalette.blue, in: RoundedRectangle(cornerRadius: 10))
-                .foregroundStyle(.white)
-            Button("Avbryt", role: .cancel) { account.cancelRegistration() }
-                .font(.system(size: 12))
-        }
-        .frame(maxWidth: 270)
-    }
 }
 
 private extension UIApplication {

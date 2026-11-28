@@ -66,7 +66,7 @@ struct ContentView: View {
                 ProgressView("Starter iPod …")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(PlayerPalette.paper.ignoresSafeArea())
-            } else if accountManager.user == nil {
+            } else if accountManager.user == nil && !accountManager.isGuestSession {
                 GoogleSignInScreen(account: accountManager)
             } else {
                 ZStack {
@@ -240,7 +240,7 @@ struct ContentView: View {
                 Text(openedSection?.rawValue ?? "iPod")
                     .font(.system(size: 16, weight: .bold, design: .rounded))
                 Spacer(minLength: 0)
-                if openedSection == .settings {
+                if openedSection == .settings && !accountManager.isGuestSession {
                     Menu {
                         Text(accountManager.displayName)
                         Button("Logg ut", systemImage: "rectangle.portrait.and.arrow.right") {
@@ -305,10 +305,46 @@ struct ContentView: View {
         .shadow(color: .black.opacity(0.12), radius: 16, y: 7)
     }
 
+    @ViewBuilder
     private func sectionContent(for section: PlayerMenu) -> some View {
-        if section == .music {
+        if accountManager.isGuestSession && section != .music {
+            VStack(spacing: 10) {
+                Spacer()
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 24))
+                    .foregroundStyle(PlayerPalette.blue)
+                Text("Full tilgang krever konto")
+                    .font(.system(size: 14, weight: .semibold))
+                Text("Logg inn med Google for å bruke alle funksjonene.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                Button("Logg inn med Google") { accountManager.signOut() }
+                    .font(.system(size: 12, weight: .semibold))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(PlayerPalette.blue, in: RoundedRectangle(cornerRadius: 9))
+                    .foregroundStyle(.white)
+                Spacer()
+            }.frame(maxWidth: .infinity).background(.white.opacity(0.88))
+        } else if section == .music {
             VStack(spacing: 0) {
-                if library.tracks.isEmpty {
+                if accountManager.isGuestSession {
+                    List(GuestTrack.samples, id: \.title) { track in
+                        HStack(spacing: 10) {
+                            Image(systemName: "music.note")
+                                .foregroundStyle(PlayerPalette.blue)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(track.title).font(.system(size: 14, weight: .medium))
+                                Text(track.artist).font(.system(size: 10)).foregroundStyle(.secondary)
+                            }
+                        }
+                        .frame(minHeight: 48, alignment: .leading)
+                        .listRowBackground(Color.white.opacity(0.88))
+                    }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
+                } else if library.tracks.isEmpty {
                     Spacer()
                     Image(systemName: "music.note.list")
                         .font(.system(size: 30, weight: .light))
@@ -356,18 +392,20 @@ struct ContentView: View {
                     }
                     }
                 }
-                Button {
-                    showingImporter = true
-                } label: {
-                    Label("Importer fra Filer", systemImage: "plus")
-                        .font(.system(size: 13, weight: .semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .frame(minHeight: 48)
-                        .background(PlayerPalette.blue)
-                        .foregroundStyle(.white)
+                if !accountManager.isGuestSession {
+                    Button {
+                        showingImporter = true
+                    } label: {
+                        Label("Importer fra Filer", systemImage: "plus")
+                            .font(.system(size: 13, weight: .semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .frame(minHeight: 48)
+                            .background(PlayerPalette.blue)
+                            .foregroundStyle(.white)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
             .background(.white.opacity(0.88))
         } else if section == .nowPlaying, spotify.trackTitle != nil {
@@ -856,6 +894,19 @@ struct ContentView: View {
             importError = error.localizedDescription
         }
     }
+}
+
+private struct GuestTrack {
+    let title: String
+    let artist: String
+
+    static let samples = [
+        GuestTrack(title: "Blinding Lights", artist: "The Weeknd"),
+        GuestTrack(title: "Shape of You", artist: "Ed Sheeran"),
+        GuestTrack(title: "Flowers", artist: "Miley Cyrus"),
+        GuestTrack(title: "As It Was", artist: "Harry Styles"),
+        GuestTrack(title: "Bad Guy", artist: "Billie Eilish")
+    ]
 }
 
 #Preview {

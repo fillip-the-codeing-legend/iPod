@@ -18,9 +18,7 @@ Appen bruker Spotifys iOS-SDK til fjernstyring. Avspilling kan være begrenset a
 
 ## Google-innlogging
 
-Google-innlogging er lagt inn i iOS-appen med Google Sign-In for iOS. OAuth-klienten for bundle-ID-en `no.ipod.music` er satt i `iPod/Info.plist`. Åpne prosjektet i Xcode og la Swift Package Manager hente Google Sign-In-pakken.
-
-Ved første innlogging ber appen om invitasjonskoden `9187`; senere innlogginger med samme Google-konto går rett inn. Koden ligger i appen, så den er bare en enkel invitasjonsport og beskytter ikke kontoer mot misbruk. Kontoinnstillinger gir utlogging og sletting av appens lokale kontoregistrering.
+Google-innlogging er lagt inn i iOS-appen med Google Sign-In for iOS. OAuth-klienten for bundle-ID-en `no.ipod.music` er satt i `iPod/Info.plist`. Nye brukere kan opprette konto eller logge inn med Google og får tilgang til appfunksjonene. Gjestemodus viser en fast demospilleliste og krever Google-innlogging for resten av funksjonene. Kontoinnstillinger gir utlogging og sletting av appens lokale kontoregistrering.
 
 ## App Store-status
 
