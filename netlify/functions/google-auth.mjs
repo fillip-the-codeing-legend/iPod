@@ -3,7 +3,7 @@ import { OAuth2Client } from "google-auth-library";
 
 const googleClient = new OAuth2Client();
 const cookieName = "ipod_google_session";
-const allowedOrigin = process.env.APP_ORIGIN || "https://ipoddd.netlify.app";
+const allowedOrigin = process.env.APP_ORIGIN || "https://fillip.site";
 const day = 60 * 60 * 24;
 const rememberedSessionAge = 30 * day;
 const browserSessionAge = 12 * 60 * 60;
@@ -18,6 +18,10 @@ function response(statusCode, body, headers = {}) {
     },
     body: JSON.stringify(body),
   };
+}
+
+function failure(statusCode, message, headers = {}) {
+  return response(statusCode, { code: statusCode, error: message }, headers);
 }
 
 function sessionCookie(token, maxAge) {
@@ -87,7 +91,8 @@ export async function handler(event) {
   }
 
   if (method === "GET") {
-    if (!clientId || !sessionSecret) return response(503, { error: "Google-innloggingen er ikke konfigurert." });
+    if (!clientId) return failure(503, "Google-innloggingen er ikke konfigurert.");
+    if (!sessionSecret) return failure(503, "Øktlagring er ikke konfigurert.");
     const user = readSession(readCookie(event, cookieName), sessionSecret);
     if (!user) return response(200, { user: null }, { "Set-Cookie": clearSessionCookie() });
     return response(200, { user });
@@ -97,23 +102,33 @@ export async function handler(event) {
     return response(200, { ok: true }, { "Set-Cookie": clearSessionCookie() });
   }
 
-  if (method !== "POST") return response(405, { error: "Metoden støttes ikke." }, { Allow: "GET, POST, DELETE" });
-  if (event.headers?.origin !== allowedOrigin) return response(403, { error: "Ugyldig forespørsel." });
-  if (!clientId || !sessionSecret) return response(503, { error: "Google-innloggingen er ikke konfigurert i Netlify." });
+  if (method !== "POST") return failure(405, "Metoden støttes ikke.", { Allow: "GET, POST, DELETE" });
+  if (event.headers?.origin !== allowedOrigin) return failure(403, "Ugyldig forespørsel.");
+  if (!clientId) return failure(503, "Google-innloggingen er ikke konfigurert i Netlify.");
+  if (!sessionSecret) return failure(503, "Øktlagring er ikke konfigurert i Netlify.");
 
   let body;
-  try { body = JSON.parse(event.body || "{}"); } catch { body = {}; }
+  try { body = JSON.parse(event.body || "{}"); }
+  catch { return failure(400, "Innloggingsforespørselen hadde ugyldig JSON."); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return failure(400, "Innloggingsforespørselen mangler gyldige data.");
+  }
   const credential = body.credential;
   if (typeof credential !== "string" || credential.length > 12_000) {
-    return response(400, { error: "Google svarte med en ugyldig innlogging." });
+    return failure(400, "Google svarte med en ugyldig innlogging.");
   }
 
   try {
     const user = await verifiedUser(credential, clientId);
-    if (!user) return response(401, { error: "Google-kontoen kunne ikke bekreftes." });
+    if (!user) return failure(401, "Google-kontoen kunne ikke bekreftes.");
     const { token, maxAge } = issueSession(user, body.rememberMe === true, sessionSecret);
     return response(200, { user }, { "Set-Cookie": sessionCookie(token, maxAge) });
-  } catch {
-    return response(401, { error: "Google-innloggingen er ugyldig eller utløpt." });
+  } catch (error) {
+    const providerUnavailable = error?.response?.status >= 500 ||
+      ["ENOTFOUND", "ECONNRESET", "ETIMEDOUT", "EAI_AGAIN"].includes(error?.code);
+    if (providerUnavailable) {
+      return failure(503, "Google kan ikke nås akkurat nå. Prøv igjen senere.");
+    }
+    return failure(401, "Google-innloggingen er ugyldig eller utløpt.");
   }
 }

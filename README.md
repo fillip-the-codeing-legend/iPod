@@ -30,7 +30,7 @@ Prosjektet er ikke klart for innsending ennå. Før innsending må Google-klient
 
 Netlify-siden bruker Google Identity Services og sender ID-tokenet til `netlify/functions/google-auth.mjs`, der Google Auth Library validerer signaturen og mottakeren. Etter verifisering opprettes en egen signert `Secure`, `HttpOnly`, `SameSite=Lax` økt. «Husk meg» varer i 30 dager; uten valget brukes en nettleserøkt. Netlify må ha både `GOOGLE_CLIENT_ID` og en tilfeldig `SESSION_SECRET` satt. Opprett en hemmelighet med `openssl rand -hex 32`, og legg den inn som Netlify-miljøvariabel uten å dele den i kode eller chat.
 
-Webklienten tillater opphavet `https://ipoddd.netlify.app`. Google-prosjektet står i ekstern testmodus, så Google-kontoer må legges til som testbrukere fram til appen publiseres. Første Google-innlogging fungerer som registrering; det finnes ikke en separat passordkonto eller brukerdatabase. Kontoøkta lagrer bare den signerte Google-profilen i nettleserkaka.
+Webklienten tillater hovedopphavet `https://fillip.site`; sett Netlify-miljøvariabelen `APP_ORIGIN` til denne adressen. Konfigurer `www.fillip.site` som et domenealias som videresendes til hoveddomenet. I Google Cloud Console må den samme OAuth-klienten av typen Web ha både `https://fillip.site` og `https://www.fillip.site` som autoriserte JavaScript-opphav. Google-prosjektet står i ekstern testmodus, så Google-kontoer må legges til som testbrukere fram til appen publiseres. Første Google-innlogging fungerer som registrering; det finnes ikke en separat passordkonto eller brukerdatabase. Kontoøkta lagrer bare den signerte Google-profilen i nettleserkaka.
 
 ## Produktvalg
 
