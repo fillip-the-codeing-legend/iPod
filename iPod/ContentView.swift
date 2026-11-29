@@ -31,6 +31,7 @@ private enum PlayerMenu: String, CaseIterable, Identifiable {
     case nowPlaying = "Spilles nå"
     case music = "Musikk"
     case playlists = "Spillelister"
+    case spotify = "Spotify"
     case settings = "Innstillinger"
 
     var id: String { rawValue }
@@ -51,6 +52,7 @@ struct ContentView: View {
     @StateObject private var playlistLibrary = PlaylistLibrary()
     @StateObject private var spotifyLinks = SpotifyLinkLibrary()
     @StateObject private var spotify = SpotifyPlaybackController()
+    @StateObject private var spotifyAPI = SpotifyWebAPIController()
     @Environment(\.scenePhase) private var scenePhase
     @State private var showingImporter = false
     @State private var showingNewPlaylist = false
@@ -513,6 +515,8 @@ struct ContentView: View {
                 .buttonStyle(.plain)
             }
             .background(.white.opacity(0.88))
+        } else if section == .spotify {
+            SpotifyImporterView(api: spotifyAPI, playback: playback, spotify: spotify, spotifyLinks: spotifyLinks)
         } else if section == .settings {
             spotifySettings
         } else {
@@ -670,6 +674,9 @@ struct ContentView: View {
     private var spotifyNowPlaying: some View {
         VStack(spacing: 4) {
             Spacer(minLength: 2)
+            Text("Spotify")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(Color(red: 0.12, green: 0.68, blue: 0.35))
             if let spotifyURL = spotify.trackURI.flatMap(spotifyWebURL(from:)) {
                 Link(destination: spotifyURL) { spotifyArtwork }
             } else {
@@ -831,6 +838,10 @@ struct ContentView: View {
             }
             selectedPlaylistID = playlist.id
             showingPlaylistTracks = true
+        case .spotify:
+            if !spotifyAPI.isAuthorized {
+                Task { await spotifyAPI.connectAndLoadPlaylists() }
+            }
         case .settings:
             if selectedSettingIndex == 0 {
                 let themes = PlayerTheme.allCases
@@ -874,6 +885,8 @@ struct ContentView: View {
             guard !playlistLibrary.playlists.isEmpty else { return }
             let current = playlistLibrary.playlists.firstIndex(where: { $0.id == selectedPlaylistID }) ?? 0
             selectedPlaylistID = playlistLibrary.playlists[(current + offset + playlistLibrary.playlists.count) % playlistLibrary.playlists.count].id
+        case .spotify:
+            break
         case .settings:
             let count = 2 + spotifyLinks.links.count
             selectedSettingIndex = (selectedSettingIndex + offset + count) % count

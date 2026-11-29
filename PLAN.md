@@ -17,7 +17,7 @@ Hver leveranse skal være liten nok til å gjennomgås og prøves separat. Oppda
 7. **Lag og importer spillelister** — lokal opprettelse og lagring implementert. Legg til visning/redigering, M3U/M3U8-import og prøv begrensningene ved eksterne filbaner.
 8. **Bakgrunnslyd og låseskjerm** — lydsesjon, bakgrunnsavspilling og Now Playing-/fjernkontroller.
 9. **iCloud-synk for spillelister** — velg CloudKit-oppsett og synkroniser spillelistedata; hold synk av selve lydfilene utenfor til behovet er avklart.
-10. **Spotify-lenker og fjernstyring** — implementert som lagrede Spotify-lenker i Innstillinger, Now Playing-visning og kontroller gjennom Spotify App Remote. iOS-prøving og innlegging av klient-ID gjenstår.
+10. **Spotify-importer og fjernstyring** — første kodeversjon på egen branch. Egen Spotify-inngang, PKCE/Web API, spilleliste-/sangvisning, lenkeimport, App Remote-avspilling og Spilles nå-kontroller er implementert. Bygg og iPhone-prøve gjenstår.
 11. **Klargjør distribusjon** — enhetstesting, TestFlight-oppsett og senere App Store-materiell. Betalingsmodell avgjøres før eventuell betalingsimplementering.
 
 ## Funn fra oppgave 1: import og utviklingsmiljø
@@ -42,3 +42,15 @@ Første SwiftUI-skjelett finnes i `iPod/` og `iPod.xcodeproj/`. Swift-kildefilen
 Importleveransen legger lydfiler i biblioteket og lagrer valget mellom kopi og ekstern bokmerketilgang. AVAudioPlayer-kontrolleren kan starte, pause, søke og bla mellom spor i bibliotekskøen; hjulet styrer disse handlingene. Lokale spillelister kan opprettes og lagres. Neste steg: legge til spor i spillelister, importere M3U/M3U8, bakgrunnslyd og låseskjermkontroller. Når Xcode er tilgjengelig, bygg og prøv appen i simulator/enhet.
 
 Spotify App Remote er lagt til gjennom Swift Package Manager. Innstillinger godtar Spotify-sang- og spillelistenker, lagrer dem lokalt og starter avspilling i Spotify-appen. Nå-spilles-visningen speiler spor, artist, albumgrafikk, posisjon og pause-/sporbyttekommandoer. Før iOS-prøving må en Spotify-klient-ID legges inn i `iPod/Info.plist`, redirect-adressen registreres i Spotify Developer Dashboard, og appen bygges på en iPhone med Spotify installert.
+
+### Underoppgaver Spotify-importer
+
+- [x] Opprett `codex/spotify-importer` uten å endre brukerens Netlify-endring.
+- [x] Implementer PKCE-innlogging med nødvendige lesetillatelser `playlist-read-private` og `playlist-read-collaborative`, tokenfornyelse og Keychain-lagring av refresh token.
+- [x] Hent brukerens spillelister og innhold med paginering; vis tomme/utilgjengelige elementer, tilgangsfeil, ratebegrensning og egen melding for brukt opp utviklerkvote.
+- [x] Lag egen Spotify-inngang med lenkeimport, spillelistevisning, sangvalg og Spotify-kildeattribusjon.
+- [x] Send valg til Spotify App Remote og stopp den andre lydkilden ved kildeskifte.
+- [ ] Sett Spotify-klient-ID og Development Mode-tilgangsliste; kontroller appens Premium-/testkonto-oppsett.
+- [ ] Bygg og prøv på fysisk iPhone med Spotify installert: OAuth, spillelister, direkte lenke, sangvalg, avspilling og kontroller.
+- [ ] Prøv avslag/utløpt innlogging, manglende tilgang, tom/utilgjengelig liste, manglende Spotify-app/nett, og API 429.
+- [ ] Få skriftlig avklaring fra Spotify om separat lokal avspilling i samme app før distribusjon.

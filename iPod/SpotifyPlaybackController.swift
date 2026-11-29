@@ -17,7 +17,7 @@ final class SpotifyPlaybackController: NSObject, ObservableObject {
     @Published private(set) var trackURI: String?
     @Published private(set) var contextURI: String?
     @Published private(set) var contextTitle: String?
-    @Published private(set) var statusMessage = "Spotify kobles til når du velger en lagret lenke."
+    @Published private(set) var statusMessage = "Spotify-appen håndterer lyden."
 
     private let redirectURL = URL(string: "no.ipod.music://spotify-callback")!
     private var accessToken: String?
