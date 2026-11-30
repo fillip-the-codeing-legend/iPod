@@ -433,7 +433,7 @@ struct SpotifyImporterView: View {
                 guard openedPlaylist?.id == playlist.id else { return }
                 playlistEntries = entries
             } catch {
-                api.errorMessage = error.localizedDescription
+                api.errorMessage = SpotifyWebAPIController.errorMessage(error)
             }
         }
     }
@@ -457,7 +457,7 @@ struct SpotifyImporterView: View {
                     openedTrack = try await api.track(with: target.id)
                 }
             } catch {
-                api.errorMessage = error.localizedDescription
+                api.errorMessage = SpotifyWebAPIController.errorMessage(error)
             }
         }
     }

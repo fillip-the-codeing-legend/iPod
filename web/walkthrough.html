@@ -73,6 +73,7 @@
       </section>
     </div>
   </section>
+  <script src="/api-client.js"></script>
   <script>
     (()=>{
       const root=document.getElementById("ipod-walkthrough");
@@ -109,7 +110,7 @@
       }
       function settings(){
         display.innerHTML=title("Innstillinger")+`<div class="settings"><div class="setting"><span>Innlogget med Google</span><strong>${esc(accountUser?.email||"")}</strong></div><div class="setting"><span>Fargetema</span><strong>Velg</strong></div><div class="colors" aria-label="Velg fargetema"><button type="button" data-color="#2671c9" style="background:#2671c9" aria-label="Blå"></button><button type="button" data-color="#7950c4" style="background:#7950c4" aria-label="Lilla"></button><button type="button" data-color="#298558" style="background:#298558" aria-label="Grønn"></button><button type="button" data-color="#d65c20" style="background:#d65c20" aria-label="Oransje"></button></div><div class="setting"><span>Spotify-lenker</span><span>0 lagret</span></div><div class="setting"><input id="ip-link" type="text" placeholder="Lim inn Spotify-lenke" aria-label="Spotify-lenke"><button id="ip-add-link" type="button">＋</button></div><button class="secondary" id="ip-signout" type="button">Logg ut</button></div>`;
-        display.querySelectorAll("[data-color]").forEach(b=>b.onclick=()=>{theme=b.dataset.color;root.style.setProperty("--ip-blue",theme);});display.querySelector("#ip-add-link").onclick=()=>{const v=display.querySelector("#ip-link").value.trim();if(v)hint.textContent="Spotify-lenken er lagt til i denne forhåndsvisningen.";};display.querySelector("#ip-signout").onclick=async()=>{try{await fetch(authEndpoint,{method:"DELETE",credentials:"same-origin"});}catch{}session=null;accountUser=null;page="welcome";render();};
+        display.querySelectorAll("[data-color]").forEach(b=>b.onclick=()=>{theme=b.dataset.color;root.style.setProperty("--ip-blue",theme);});display.querySelector("#ip-add-link").onclick=()=>{const v=display.querySelector("#ip-link").value.trim();if(v)hint.textContent="Spotify-lenken er lagt til i denne forhåndsvisningen.";};display.querySelector("#ip-signout").onclick=async()=>{try{await window.IPodAPI.request(authEndpoint,{method:"DELETE",credentials:"same-origin"});}catch(error){hint.textContent=window.IPodAPI.format(error);}session=null;accountUser=null;page="welcome";render();};
       }
       function openSelected(){page=["now","music","playlists","settings"][selection];render();}
       function render(){
@@ -128,16 +129,16 @@
       initializeGoogle();
       async function handleGoogleCredential(response){
         authError="";render();hint.textContent="Bekrefter Google-innlogging …";
-        try{const result=await fetch(authEndpoint,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({credential:response.credential})});const data=await result.json();if(!result.ok)throw new Error(data.error||"Google-innloggingen mislyktes.");session="google";accountUser=data.user;page="menu";render();hint.textContent=`Logget inn som ${accountUser.name||accountUser.email}.`;}
-        catch(error){authError=error.message||"Kunne ikke bekrefte Google-kontoen.";page="welcome";render();}
+        try{const data=await window.IPodAPI.request(authEndpoint,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({credential:response.credential})});if(!data.user||!data.user.email)throw window.IPodAPI.error(502,"Serveren sendte data i feil format.");session="google";accountUser=data.user;page="menu";render();hint.textContent=`Logget inn som ${accountUser.name||accountUser.email}.`;}
+        catch(error){authError=window.IPodAPI.format(error);page="welcome";render();}
       }
       function renderGoogleButton(){const target=display.querySelector("#ip-google");if(!target||!window.google?.accounts?.id)return;target.replaceChildren();window.google.accounts.id.renderButton(target,{type:"standard",theme:"outline",size:"large",text:"continue_with",shape:"rectangular",logo_alignment:"left",locale:"no",width:260});}
       async function initializeGoogle(){
         try{
-          const configResponse=await fetch(`${authEndpoint}?config=1`,{credentials:"same-origin"});const config=await configResponse.json();if(!configResponse.ok||!config.clientId)throw new Error("Google-innlogging er ikke konfigurert lokalt.");
-          const sessionResponse=await fetch(authEndpoint,{credentials:"same-origin"});const saved=await sessionResponse.json();if(sessionResponse.ok&&saved.user){session="google";accountUser=saved.user;page="menu";render();}
-          const waitForGoogle=()=>{if(!window.google?.accounts?.id){window.setTimeout(waitForGoogle,100);return;}window.google.accounts.id.initialize({client_id:config.clientId,callback:handleGoogleCredential});googleReady=true;if(page==="welcome"){render();}};waitForGoogle();
-        }catch(error){authError=error.message||"Kunne ikke koble til Google-innloggingen.";if(page==="welcome")render();}
+          const config=await window.IPodAPI.request(`${authEndpoint}?config=1`,{credentials:"same-origin"});if(!config.clientId)throw window.IPodAPI.error(503,"Google-innlogging er ikke konfigurert.");if(config.sessionReady===false)throw window.IPodAPI.error(503,"Øktlagring er ikke konfigurert.");
+          const saved=await window.IPodAPI.request(authEndpoint,{credentials:"same-origin"});if(saved.user){if(!saved.user.email)throw window.IPodAPI.error(502,"Serveren sendte data i feil format.");session="google";accountUser=saved.user;page="menu";render();}
+          await new Promise((resolve,reject)=>{const started=Date.now();(function check(){if(window.google?.accounts?.id){resolve();return;}if(Date.now()-started>=12000){reject(window.IPodAPI.error(503,"Google-innlogging kunne ikke lastes."));return;}window.setTimeout(check,100);})();});window.google.accounts.id.initialize({client_id:config.clientId,callback:handleGoogleCredential});googleReady=true;if(page==="welcome")render();
+        }catch(error){authError=window.IPodAPI.format(error);if(page==="welcome")render();}
       }
     })();
   </script>

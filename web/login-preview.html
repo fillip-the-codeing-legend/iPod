@@ -43,6 +43,7 @@
       <p class="foot">Innloggingen bruker Google Identity Services og verifiseres av Netlify. Dette er en separat nettside, ikke iOS-appen.</p>
     </section>
   </main>
+  <script src="/api-client.js"></script>
   <script>
     const endpoint = "/.netlify/functions/google-auth";
     const button = document.getElementById("google-button");
@@ -64,57 +65,55 @@
     async function handleCredentialResponse(response) {
       setMessage("Verifiserer Google-konto …");
       try {
-        const result = await fetch(endpoint, {
+        const data = await window.IPodAPI.request(endpoint, {
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ credential: response.credential })
         });
-        const data = await result.json();
-        if (!result.ok) throw new Error(data.error || "Kunne ikke logge inn.");
+        if (!data.user || !data.user.email) throw window.IPodAPI.error(502,"Serveren sendte data i feil format.");
         showSignedIn(data.user);
       } catch (error) {
-        setMessage(error.message || "Innloggingen mislyktes. Prøv igjen.", true);
+        setMessage(window.IPodAPI.format(error), true);
       }
     }
 
     async function start() {
       if (window.location.protocol === "file:") {
-        setMessage("Dette er en lokal fil. Åpne https://ipoddd.netlify.app/login-preview.html for å bruke Netlify.", true);
+        setMessage("Dette er en lokal fil. Åpne https://fillip.site/login-preview.html for å bruke Netlify.", true);
         return;
       }
       try {
-        const configResponse = await fetch(`${endpoint}?config=1`, { credentials: "same-origin" });
-        const config = await configResponse.json();
-        if (!configResponse.ok || !config.clientId) {
-          setMessage("Google OAuth-klient-ID mangler i Netlify-oppsettet.", true);
-          return;
-        }
+        const config = await window.IPodAPI.request(`${endpoint}?config=1`, { credentials: "same-origin" });
+        if (!config.clientId) throw window.IPodAPI.error(503,"Google-innlogging er ikke konfigurert.");
+        if (config.sessionReady === false) throw window.IPodAPI.error(503,"Øktlagring er ikke konfigurert.");
 
-        const sessionResponse = await fetch(endpoint, { credentials: "same-origin" });
-        const session = await sessionResponse.json();
-        if (sessionResponse.ok && session.user) {
+        const session = await window.IPodAPI.request(endpoint, { credentials: "same-origin" });
+        if (session.user) {
+          if (!session.user.email) throw window.IPodAPI.error(502,"Serveren sendte data i feil format.");
           showSignedIn(session.user);
           return;
         }
 
-        const waitForGoogle = () => {
-          if (!window.google?.accounts?.id) {
-            window.setTimeout(waitForGoogle, 100);
-            return;
-          }
-          window.google.accounts.id.initialize({ client_id: config.clientId, callback: handleCredentialResponse });
-          window.google.accounts.id.renderButton(button, { type: "standard", theme: "outline", size: "large", text: "sign_in_with", shape: "rectangular", logo_alignment: "left", locale: "no" });
-          setMessage("Bruk Google-kontoen din for å logge inn.");
-        };
-        waitForGoogle();
-      } catch {
-        setMessage("Kunne ikke koble til innloggingstjenesten.", true);
+        const started = Date.now();
+        while (!window.google?.accounts?.id && Date.now() - started < 12000) {
+          await new Promise(resolve => window.setTimeout(resolve, 100));
+        }
+        if (!window.google?.accounts?.id) throw window.IPodAPI.error(503,"Google-innlogging kunne ikke lastes.");
+        window.google.accounts.id.initialize({ client_id: config.clientId, callback: handleCredentialResponse });
+        window.google.accounts.id.renderButton(button, { type: "standard", theme: "outline", size: "large", text: "sign_in_with", shape: "rectangular", logo_alignment: "left", locale: "no" });
+        setMessage("Bruk Google-kontoen din for å logge inn.");
+      } catch (error) {
+        setMessage(window.IPodAPI.format(error), true);
       }
     }
 
     document.getElementById("logout").addEventListener("click", async () => {
-      await fetch(endpoint, { method: "DELETE", credentials: "same-origin" });
+      try {
+        await window.IPodAPI.request(endpoint, { method: "DELETE", credentials: "same-origin" });
+      } catch (error) {
+        setMessage(window.IPodAPI.format(error), true);
+      }
       account.style.display = "none";
       button.hidden = false;
       message.hidden = false;

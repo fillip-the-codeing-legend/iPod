@@ -96,33 +96,55 @@ final class SpotifyWebAPIController: NSObject, ObservableObject, ASWebAuthentica
         case itemUnavailable
         case developmentQuotaExceeded
         case rateLimited(String?)
-        case server(String)
+        case requestTimedOut
+        case networkUnavailable
+        case server(Int, String)
         case invalidResponse
 
+        var code: Int {
+            switch self {
+            case .missingClientID, .networkUnavailable: 503
+            case .signInRequired: 401
+            case .invalidCallback: 400
+            case .authorizationDenied, .missingPermission, .accessRestricted: 403
+            case .itemUnavailable: 404
+            case .developmentQuotaExceeded, .rateLimited: 429
+            case .requestTimedOut: 408
+            case .server(let statusCode, _): statusCode
+            case .invalidResponse: 502
+            }
+        }
+
         var errorDescription: String? {
+            let message: String
             switch self {
             case .missingClientID:
-                "Legg inn Spotify-klient-ID i Info.plist før du kobler til."
+                message = "Legg inn Spotify-klient-ID i Info.plist før du kobler til."
             case .signInRequired:
-                "Spotify-innloggingen er utløpt. Koble til Spotify på nytt."
+                message = "Spotify-innloggingen er utløpt. Koble til Spotify på nytt."
             case .invalidCallback:
-                "Spotify kunne ikke fullføre innloggingen. Prøv å koble til på nytt."
+                message = "Spotify kunne ikke fullføre innloggingen. Prøv å koble til på nytt."
             case .authorizationDenied:
-                "Du avbrøt Spotify-innloggingen eller ga ikke tilgang."
+                message = "Du avbrøt Spotify-innloggingen eller ga ikke tilgang."
             case .missingPermission:
-                "Spotify-tilgangen mangler lesetillatelse for private eller samarbeids-spillelister. Koble fra og logg inn på nytt."
+                message = "Spotify-tilgangen mangler lesetillatelse for private eller samarbeids-spillelister. Koble fra og logg inn på nytt."
             case .accessRestricted:
-                "Spotify ga ikke tilgang. Kontroller at kontoen står på appens Development Mode-tillatelsesliste, at spillelisten er din eller du samarbeider om den, og at du har gitt spillelistetilgang."
+                message = "Spotify ga ikke tilgang. Kontroller at kontoen står på appens Development Mode-tillatelsesliste, at spillelisten er din eller du samarbeider om den, og at du har gitt spillelistetilgang."
             case .itemUnavailable:
-                "Denne spillelisten eller sangen er ikke tilgjengelig på Spotify-kontoen din."
+                message = "Denne spillelisten eller sangen er ikke tilgjengelig på Spotify-kontoen din."
             case .developmentQuotaExceeded:
-                "Spotify-kvoten for utviklerappen er brukt opp. Vent og prøv igjen senere."
+                message = "Spotify-kvoten for utviklerappen er brukt opp. Vent og prøv igjen senere."
             case .rateLimited(let retryAfter):
-                if let retryAfter { return "Spotify har satt en midlertidig grense. Prøv igjen om \(retryAfter) sekunder." }
-                return "Spotify har satt en midlertidig grense. Vent litt før du prøver igjen."
-            case .server(let message): message
-            case .invalidResponse: "Spotify sendte et svar i et format iPod ikke kunne lese."
+                if let retryAfter { message = "Spotify har satt en midlertidig grense. Prøv igjen om \(retryAfter) sekunder." }
+                else { message = "Spotify har satt en midlertidig grense. Vent litt før du prøver igjen." }
+            case .requestTimedOut:
+                message = "Spotify svarte ikke i tide. Kontroller nettforbindelsen og prøv igjen."
+            case .networkUnavailable:
+                message = "Fikk ikke kontakt med Spotify. Kontroller nettforbindelsen og prøv igjen."
+            case .server(_, let detail): message = detail
+            case .invalidResponse: message = "Spotify sendte et svar i et format iPod ikke kunne lese."
             }
+            return "\(code): \(message)"
         }
     }
 
@@ -135,6 +157,11 @@ final class SpotifyWebAPIController: NSObject, ObservableObject, ASWebAuthentica
     private var accessToken: String?
     private var accessTokenExpiry = Date.distantPast
     private var authenticationSession: ASWebAuthenticationSession?
+
+    static func errorMessage(_ error: Error) -> String {
+        if let apiError = error as? APIError { return apiError.localizedDescription }
+        return "500: \(error.localizedDescription)"
+    }
 
     private var clientID: String {
         Bundle.main.object(forInfoDictionaryKey: "SpotifyClientID") as? String ?? ""
@@ -158,7 +185,7 @@ final class SpotifyWebAPIController: NSObject, ObservableObject, ASWebAuthentica
             try await authorize()
             try await refreshPlaylists()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = Self.errorMessage(error)
         }
     }
 
@@ -183,7 +210,7 @@ final class SpotifyWebAPIController: NSObject, ObservableObject, ASWebAuthentica
             playlists = results
             isAuthorized = true
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = Self.errorMessage(error)
             throw error
         }
     }
@@ -320,12 +347,12 @@ final class SpotifyWebAPIController: NSObject, ObservableObject, ASWebAuthentica
             "redirect_uri": redirectURL.absoluteString,
             "code_verifier": verifier
         ])
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await fetch(request)
         guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
         guard (200..<300).contains(http.statusCode) else {
             throw Self.tokenError(statusCode: http.statusCode, data: data)
         }
-        return try JSONDecoder().decode(SpotifyTokenResponse.self, from: data)
+        return try decodeTokenResponse(data)
     }
 
     private func validAccessToken() async throws -> String {
@@ -340,7 +367,7 @@ final class SpotifyWebAPIController: NSObject, ObservableObject, ASWebAuthentica
             "grant_type": "refresh_token",
             "refresh_token": refreshToken
         ])
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await fetch(request)
         guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
         guard (200..<300).contains(http.statusCode) else {
             let tokenError = Self.tokenError(statusCode: http.statusCode, data: data)
@@ -352,7 +379,7 @@ final class SpotifyWebAPIController: NSObject, ObservableObject, ASWebAuthentica
             throw tokenError
         }
 
-        let tokens = try JSONDecoder().decode(SpotifyTokenResponse.self, from: data)
+        let tokens = try decodeTokenResponse(data)
         accessToken = tokens.accessToken
         accessTokenExpiry = Date().addingTimeInterval(TimeInterval(tokens.expiresIn - 60))
         if let rotatedRefreshToken = tokens.refreshToken { SpotifyRefreshTokenStore.save(rotatedRefreshToken) }
@@ -364,7 +391,7 @@ final class SpotifyWebAPIController: NSObject, ObservableObject, ASWebAuthentica
         let token = try await validAccessToken()
         var request = URLRequest(url: url)
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await fetch(request)
         guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
 
         if http.statusCode == 401, mayRefresh {
@@ -390,7 +417,7 @@ final class SpotifyWebAPIController: NSObject, ObservableObject, ASWebAuthentica
                     throw APIError.developmentQuotaExceeded
                 }
                 throw APIError.rateLimited(http.value(forHTTPHeaderField: "Retry-After"))
-            default: throw APIError.server("Spotify svarte med feil \(http.statusCode). Prøv igjen senere.")
+            default: throw APIError.server(http.statusCode, "Spotify svarte med feil \(http.statusCode). Prøv igjen senere.")
             }
         }
         do {
@@ -406,18 +433,36 @@ final class SpotifyWebAPIController: NSObject, ObservableObject, ASWebAuthentica
         }
     }
 
+    private func fetch(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        do {
+            return try await URLSession.shared.data(for: request)
+        } catch let error as URLError where error.code == .timedOut {
+            throw APIError.requestTimedOut
+        } catch {
+            throw APIError.networkUnavailable
+        }
+    }
+
+    private func decodeTokenResponse(_ data: Data) throws -> SpotifyTokenResponse {
+        do {
+            return try JSONDecoder().decode(SpotifyTokenResponse.self, from: data)
+        } catch {
+            throw APIError.invalidResponse
+        }
+    }
+
     private static func tokenError(statusCode: Int, data: Data) -> Error {
         if statusCode == 403 { return APIError.accessRestricted }
         let oauthError = try? JSONDecoder().decode(SpotifyOAuthError.self, from: data)
         if oauthError?.error == "invalid_grant" { return APIError.signInRequired }
         if oauthError?.error == "invalid_client" {
-            return APIError.server("Spotify avviste klient-ID-en. Kontroller SpotifyClientID og Developer Dashboard-oppsettet.")
+            return APIError.server(statusCode, "Spotify avviste klient-ID-en. Kontroller SpotifyClientID og Developer Dashboard-oppsettet.")
         }
         if let description = oauthError?.description {
-            return APIError.server("Spotify-innloggingen feilet: \(description)")
+            return APIError.server(statusCode, "Spotify-innloggingen feilet: \(description)")
         }
         if statusCode == 400 || statusCode == 401 { return APIError.signInRequired }
-        return APIError.server("Spotify-innloggingen feilet (\(statusCode)). Prøv igjen.")
+        return APIError.server(statusCode, "Spotify-innloggingen feilet (\(statusCode)). Prøv igjen.")
     }
 
     private static func isDevelopmentQuotaExceeded(_ data: Data) -> Bool {

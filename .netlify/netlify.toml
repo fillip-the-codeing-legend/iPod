@@ -1,16 +1,15 @@
+functionsDirectory = "/Users/Karlip/Desktop/Ipod/netlify/functions"
+functionsDirectoryOrigin = "config-v1"
 plugins = []
 headers = []
-redirects = []
-
-[functions]
-
-[functions."*"]
 
 [build]
 publish = "/Users/Karlip/Desktop/Ipod/web"
 publishOrigin = "config"
+functions = "/Users/Karlip/Desktop/Ipod/netlify/functions"
 
 [build.environment]
+NODE_VERSION = "22"
 
 [build.processing]
 
@@ -23,3 +22,55 @@ publishOrigin = "config"
 [build.processing.js]
 
 [build.services]
+
+[functions]
+
+[functions."*"]
+
+[[redirects]]
+from = "/walkthroug"
+to = "/"
+status = 200.0
+force = true
+
+[redirects.query]
+
+[redirects.conditions]
+
+[redirects.headers]
+
+[[redirects]]
+from = "/walkthroug/"
+to = "/"
+status = 200.0
+force = true
+
+[redirects.query]
+
+[redirects.conditions]
+
+[redirects.headers]
+
+[[redirects]]
+from = "/walkthrough"
+to = "/"
+status = 301.0
+force = true
+
+[redirects.query]
+
+[redirects.conditions]
+
+[redirects.headers]
+
+[[redirects]]
+from = "/walkthrough.html"
+to = "/"
+status = 301.0
+force = true
+
+[redirects.query]
+
+[redirects.conditions]
+
+[redirects.headers]

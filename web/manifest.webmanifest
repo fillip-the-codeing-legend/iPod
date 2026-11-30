@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "iPod Club — Musikk på din måte",
+  "short_name": "iPod Club",
+  "description": "Din musikk, ditt tempo. En retroinspirert musikkspiller for lokale lydfiler.",
+  "lang": "no",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f3efe3",
+  "theme_color": "#f3efe3",
+  "icons": [
+    {
+      "src": "/icons/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
